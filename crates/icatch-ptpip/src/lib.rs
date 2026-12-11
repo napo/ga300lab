@@ -7,6 +7,7 @@
 //! writing the camera mode property 0xD604 (see [`client::mode`]).
 
 pub mod client;
+pub mod ftp;
 pub mod ptp;
 pub mod ptpip;
 

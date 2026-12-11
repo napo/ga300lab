@@ -87,6 +87,23 @@ pub struct Texts {
     pub info_events: &'static str,
     pub info_props: &'static str,
     pub info_formats: &'static str,
+    pub ftp_files: &'static str,
+    pub fetch_progress: &'static str,
+    pub fetch_done: &'static str,
+    pub fetch_none: &'static str,
+    pub fetch_summary: &'static str,
+    pub geo_missing: &'static str,
+    pub geo_bad_tz: &'static str,
+    pub geo_bad_number: &'static str,
+    pub geo_unknown_option: &'static str,
+    pub geo_track: &'static str,
+    pub geo_photo: &'static str,
+    pub geo_video: &'static str,
+    pub geo_no_position: &'static str,
+    pub geo_no_time: &'static str,
+    pub geo_written: &'static str,
+    pub geo_dry_run: &'static str,
+    pub geo_hint: &'static str,
 }
 
 impl Texts {
@@ -115,6 +132,12 @@ usage: ga300 [--host IP] [--lang en|it] [--force] <command> [args]
   download <handle> [file]   download a file over PTP (fine for photos; use FTP for videos)
   events [seconds]           print camera events: press buttons on camera/remote
   raw <opcode> [param...]    send any operation and show the reply
+  files                      list the files on the card (FTP)
+  fetch [videos|photos|NAME...] [--out DIR]
+                             download files over FTP (resumes interrupted downloads)
+  geotag <track.gpx> <files or folders> [--out DIR] [--tz +01:00] [--shift S] [--max-gap S] [--dry-run]
+                             match photos and videos to a GPX track: photos get GPS
+                             in EXIF, videos a .gpx of the recording (no camera needed)
 
 Default host: 192.168.1.1 (or the GA300_HOST environment variable).",
     error: "error",
@@ -160,6 +183,23 @@ Default host: 192.168.1.1 (or the GA300_HOST environment variable).",
     info_events: "Supported events ({0}):",
     info_props: "Supported properties ({0}):",
     info_formats: "Capture formats: {0}\nFile formats:    {1}",
+    ftp_files: "{0} files on the card ({1} MB)",
+    fetch_progress: "{0}  {1} / {2} MB",
+    fetch_done: "{0}: done ({1} MB)",
+    fetch_none: "no files match",
+    fetch_summary: "{0} files in {1}",
+    geo_missing: "usage: ga300 geotag <track.gpx> <files or folders...> [--out DIR] [--tz +01:00] [--shift SECONDS] [--max-gap SECONDS] [--dry-run]",
+    geo_bad_tz: "invalid time zone: {0} (use e.g. +01:00)",
+    geo_bad_number: "invalid number: {0}",
+    geo_unknown_option: "unknown option: {0}",
+    geo_track: "track: {0} points, {1} → {2} (UTC)",
+    geo_photo: "{0}  {1}  →  {2}, {3}",
+    geo_video: "{0}  {1}  →  {2} track points",
+    geo_no_position: "{0}  {1}  →  no position (outside the track or in a gap)",
+    geo_no_time: "{0}  →  {1}",
+    geo_written: "{0} files written to {1} (originals unchanged)",
+    geo_dry_run: "dry run: nothing written",
+    geo_hint: "no matches: check the time zone (--tz) and the camera clock (--shift)",
 };
 
 pub static IT: Texts = Texts {
@@ -178,6 +218,12 @@ uso: ga300 [--host IP] [--lang en|it] [--force] <comando> [argomenti]
   download <handle> [file]   scarica un file via PTP (ok per le foto; per i video usa FTP)
   events [secondi]           mostra gli eventi: premi i tasti della camera o del telecomando
   raw <opcode> [param...]    invia un'operazione qualsiasi e mostra la risposta
+  files                      elenca i file sulla scheda (FTP)
+  fetch [videos|photos|NOME...] [--out DIR]
+                             scarica i file via FTP (riprende i download interrotti)
+  geotag <traccia.gpx> <file o cartelle> [--out DIR] [--tz +01:00] [--shift S] [--max-gap S] [--dry-run]
+                             abbina foto e video a una traccia GPX: GPS nell'EXIF delle
+                             foto, un .gpx della registrazione per i video (senza camera)
 
 Host di default: 192.168.1.1 (o la variabile d'ambiente GA300_HOST).",
     error: "errore",
@@ -223,6 +269,23 @@ Host di default: 192.168.1.1 (o la variabile d'ambiente GA300_HOST).",
     info_events: "Eventi supportati ({0}):",
     info_props: "Proprietà supportate ({0}):",
     info_formats: "Formati di cattura: {0}\nFormati dei file:   {1}",
+    ftp_files: "{0} file sulla scheda ({1} MB)",
+    fetch_progress: "{0}  {1} / {2} MB",
+    fetch_done: "{0}: completato ({1} MB)",
+    fetch_none: "nessun file corrisponde",
+    fetch_summary: "{0} file in {1}",
+    geo_missing: "uso: ga300 geotag <traccia.gpx> <file o cartelle...> [--out DIR] [--tz +01:00] [--shift SECONDI] [--max-gap SECONDI] [--dry-run]",
+    geo_bad_tz: "fuso orario non valido: {0} (usa ad es. +01:00)",
+    geo_bad_number: "numero non valido: {0}",
+    geo_unknown_option: "opzione sconosciuta: {0}",
+    geo_track: "traccia: {0} punti, {1} → {2} (UTC)",
+    geo_photo: "{0}  {1}  →  {2}, {3}",
+    geo_video: "{0}  {1}  →  {2} punti della traccia",
+    geo_no_position: "{0}  {1}  →  nessuna posizione (fuori dalla traccia o in un buco del segnale)",
+    geo_no_time: "{0}  →  {1}",
+    geo_written: "{0} file scritti in {1} (originali non modificati)",
+    geo_dry_run: "prova: non ho scritto nulla",
+    geo_hint: "nessun abbinamento: controlla il fuso orario (--tz) e l'orologio della camera (--shift)",
 };
 
 #[cfg(test)]

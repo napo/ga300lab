@@ -1,0 +1,14 @@
+[package]
+name = "ga300-geo"
+description = "Match photos and videos to a GPX track by time: geotagging and position of any video frame"
+keywords = ["gpx", "geotag", "exif", "gps", "video"]
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+chrono.workspace = true
+gpx = "0.10"
+little_exif = "0.6"

@@ -5,8 +5,10 @@ mod i18n;
 
 use i18n::{Lang, Texts, fill};
 use icatch_ptpip::client::mode;
+use icatch_ptpip::ftp::Ftp;
 use icatch_ptpip::ptp::{self, PropValue, event_name, op_name, parse_int, response_name};
 use icatch_ptpip::{Camera, DEFAULT_HOST, ptpip};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 type Res<T> = Result<T, Box<dyn std::error::Error>>;
@@ -63,6 +65,11 @@ fn run(mut args: Vec<String>, t: &'static Texts) -> Res<()> {
         return Ok(());
     }
     let rest = &args[1..];
+
+    // Commands that do not need the camera.
+    if cmd == "geotag" {
+        return geotag(rest, t);
+    }
 
     let (mut cam, ev) = Camera::connect(&host, "GA300Lab")?;
     eprintln!(
@@ -209,6 +216,20 @@ fn run(mut args: Vec<String>, t: &'static Texts) -> Res<()> {
             println!("{}", fill(t.listening, &[&secs]));
             std::thread::sleep(Duration::from_secs(secs));
         }
+        "files" => {
+            let mut ftp = Ftp::connect(&host)?;
+            let files = ftp.walk("/")?;
+            let total: u64 = files.iter().map(|f| f.size).sum();
+            for f in &files {
+                println!("{:>12}  {}", f.size, f.path);
+            }
+            println!(
+                "{}",
+                fill(t.ftp_files, &[&files.len(), &(total / 1_000_000)])
+            );
+            ftp.quit();
+        }
+        "fetch" => fetch(&host, rest, t)?,
         "raw" => {
             let code = code_arg(rest.first(), t)?;
             if matches!(code, 0x100B | 0x100F | 0x1010) && !force {
@@ -287,4 +308,176 @@ fn hexdump(data: &[u8]) {
             .collect();
         println!("  {:04x}  {:<48} {ascii}", i * 16, hex.join(" "));
     }
+}
+
+/// Positional arguments and `(--name, value)` options.
+type Parsed = (Vec<String>, Vec<(String, String)>);
+
+/// Splits `--name value` options from positional arguments.
+fn options(rest: &[String], with_value: &[&str], flags: &[&str], t: &Texts) -> Res<Parsed> {
+    let mut pos = Vec::new();
+    let mut opts = Vec::new();
+    let mut it = rest.iter();
+    while let Some(a) = it.next() {
+        if with_value.contains(&a.as_str()) {
+            let v = it.next().ok_or_else(|| fill(t.missing_value, &[]))?;
+            opts.push((a.clone(), v.clone()));
+        } else if flags.contains(&a.as_str()) {
+            opts.push((a.clone(), String::new()));
+        } else if a.starts_with("--") {
+            return Err(fill(t.geo_unknown_option, &[a]).into());
+        } else {
+            pos.push(a.clone());
+        }
+    }
+    Ok((pos, opts))
+}
+
+fn opt<'a>(opts: &'a [(String, String)], name: &str) -> Option<&'a str> {
+    opts.iter()
+        .rev()
+        .find(|(k, _)| k == name)
+        .map(|(_, v)| v.as_str())
+}
+
+/// Downloads files over FTP into `--out` (default: current directory).
+/// Selectors: `videos`, `photos`, or file names; none = everything.
+fn fetch(host: &str, rest: &[String], t: &Texts) -> Res<()> {
+    let (sel, opts) = options(rest, &["--out"], &[], t)?;
+    let out = PathBuf::from(opt(&opts, "--out").unwrap_or("."));
+    std::fs::create_dir_all(&out)?;
+    let mut ftp = Ftp::connect(host)?;
+    let files: Vec<_> = ftp
+        .walk("/")?
+        .into_iter()
+        .filter(|f| {
+            let kind = ga300_geo::media::kind_of(std::path::Path::new(&f.name));
+            sel.is_empty()
+                || sel.iter().any(|s| match s.as_str() {
+                    "videos" | "video" => kind == Some(ga300_geo::media::Kind::Video),
+                    "photos" | "photo" | "foto" => kind == Some(ga300_geo::media::Kind::Photo),
+                    name => f.name.eq_ignore_ascii_case(name),
+                })
+        })
+        .collect();
+    if files.is_empty() {
+        println!("{}", t.fetch_none);
+        return Ok(());
+    }
+    for f in &files {
+        let dest = out.join(&f.name);
+        let mut last = Instant::now();
+        let n = ftp.download(&f.path, &dest, |done, total| {
+            if last.elapsed() >= Duration::from_millis(500) {
+                last = Instant::now();
+                eprint!(
+                    "\r{}   ",
+                    fill(
+                        t.fetch_progress,
+                        &[&f.name, &(done / 1_000_000), &(total / 1_000_000)]
+                    )
+                );
+            }
+        })?;
+        eprint!("\r");
+        println!("{}", fill(t.fetch_done, &[&f.name, &(n / 1_000_000)]));
+    }
+    println!("{}", fill(t.fetch_summary, &[&files.len(), &out.display()]));
+    ftp.quit();
+    Ok(())
+}
+
+/// Matches photos and videos to a GPX track (no camera connection needed).
+fn geotag(rest: &[String], t: &Texts) -> Res<()> {
+    use ga300_geo::geotag::{
+        CameraClock, CameraZone, Outcome, collect_media, match_files, parse_offset, write_results,
+    };
+    let (pos, opts) = options(
+        rest,
+        &["--out", "--tz", "--shift", "--max-gap"],
+        &["--dry-run"],
+        t,
+    )?;
+    if pos.len() < 2 {
+        return Err(t.geo_missing.into());
+    }
+    let number = |name: &str, default: i64| -> Res<i64> {
+        match opt(&opts, name) {
+            None => Ok(default),
+            Some(v) => v.parse().map_err(|_| fill(t.geo_bad_number, &[&v]).into()),
+        }
+    };
+    let zone = match opt(&opts, "--tz") {
+        None => CameraZone::Local,
+        Some(v) => CameraZone::Fixed(parse_offset(v).ok_or_else(|| fill(t.geo_bad_tz, &[&v]))?),
+    };
+    let clock = CameraClock {
+        zone,
+        correction: chrono::Duration::seconds(number("--shift", 0)?),
+    };
+    let max_gap = chrono::Duration::seconds(number("--max-gap", 60)?);
+    let out = PathBuf::from(opt(&opts, "--out").unwrap_or("geotagged"));
+
+    let track = ga300_geo::Track::from_gpx_file(std::path::Path::new(&pos[0]))?;
+    let fmt = |d: Option<chrono::DateTime<chrono::Utc>>| {
+        d.map(|d| d.format("%Y-%m-%d %H:%M:%S").to_string())
+            .unwrap_or_default()
+    };
+    println!(
+        "{}",
+        fill(
+            t.geo_track,
+            &[
+                &track.points().len(),
+                &fmt(track.start()),
+                &fmt(track.end())
+            ]
+        )
+    );
+
+    let inputs: Vec<PathBuf> = pos[1..].iter().map(PathBuf::from).collect();
+    let files = collect_media(&inputs);
+    let matches = match_files(&track, &files, &clock, max_gap);
+    let mut matched = 0;
+    for m in &matches {
+        let name = m
+            .file
+            .file_name()
+            .map(|n| n.to_string_lossy().to_string())
+            .unwrap_or_default();
+        let when = fmt(m.start);
+        match &m.outcome {
+            Outcome::Photo(f) => {
+                matched += 1;
+                println!(
+                    "{}",
+                    fill(
+                        t.geo_photo,
+                        &[
+                            &name,
+                            &when,
+                            &format!("{:.6}", f.lat),
+                            &format!("{:.6}", f.lon)
+                        ]
+                    )
+                );
+            }
+            Outcome::Video { points } => {
+                matched += 1;
+                println!("{}", fill(t.geo_video, &[&name, &when, &points.len()]));
+            }
+            Outcome::NoPosition => println!("{}", fill(t.geo_no_position, &[&name, &when])),
+            Outcome::NoTime(e) => println!("{}", fill(t.geo_no_time, &[&name, e])),
+        }
+    }
+    if matched == 0 && !matches.is_empty() {
+        println!("{}", t.geo_hint);
+    }
+    if opt(&opts, "--dry-run").is_some() {
+        println!("{}", t.geo_dry_run);
+        return Ok(());
+    }
+    let written = write_results(&matches, &out)?;
+    println!("{}", fill(t.geo_written, &[&written.len(), &out.display()]));
+    Ok(())
 }

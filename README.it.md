@@ -31,8 +31,9 @@ benvenute segnalazioni di prove sulla camera vera.
 | Scatto foto | implementato, da confermare sulla camera |
 | Sincronizzazione dell'orologio | implementato |
 | Elenco file, download foto | implementato |
-| Download video (FTP), live view (RTSP) | in programma |
-| Traccia GPS del telefono → GPX / file georeferenziati | in programma |
+| Download dei file via FTP, con ripresa | implementato, da confermare sulla camera |
+| Abbinamento GPX: GPS nelle foto, un .gpx per video | implementato |
+| Live view (RTSP), registrazione GPS nell'app | in programma |
 | App per Android, Linux, macOS, Windows (Tauri v2) | prima versione, vedi [app/](app/README.md) |
 
 ## Compilazione
@@ -59,6 +60,26 @@ ga300 set 0xd605 "1920x1080 30"   # risoluzione / fps del video
 ga300 events 120      # mostra gli eventi mentre premi i tasti
 ```
 
+### File e GPS
+
+```bash
+ga300 files                         # file sulla scheda
+ga300 fetch videos --out ~/GA300    # download (riprende i download interrotti)
+ga300 geotag traccia.gpx ~/GA300 --tz +01:00 --out ~/GA300/geo
+```
+
+`geotag` non ha bisogno della camera. Legge l'orario di ogni foto (EXIF) e di
+ogni video (intestazione MP4), converte l'orologio della camera in UTC (`--tz`,
+default: il fuso orario del computer; `--shift` corregge un orologio sfasato di
+qualche secondo) e scrive in `--out`:
+
+- ogni foto, copiata, con le coordinate GPS nell'EXIF;
+- per ogni video, un `.gpx` con il percorso fatto durante la registrazione.
+
+Gli originali non vengono mai modificati. `--dry-run` mostra gli abbinamenti
+senza scrivere nulla. Va bene qualsiasi GPX con gli orari, per esempio quello di
+un'app di tracciamento sul telefono.
+
 L'indirizzo di default della camera è `192.168.1.1`; si cambia con `--host` o
 con la variabile `GA300_HOST`.
 
@@ -73,6 +94,7 @@ I messaggi sono in inglese o in italiano. La lingua si sceglie con
 | Percorso | Contenuto |
 |---|---|
 | `crates/icatch-ptpip` | Libreria: client PTP/IP per camere con chip iCatch. Può funzionare anche con altre camere della stessa famiglia |
+| `crates/ga300-geo` | Libreria: tracce GPX, orari di scatto, georeferenziazione, posizione di qualsiasi fotogramma |
 | `crates/ga300-cli` | Il comando `ga300` |
 | `app/` | App multipiattaforma (Tauri v2 + React) |
 | `docs/protocol.md` | Cosa si sa del protocollo della camera (in inglese) |
