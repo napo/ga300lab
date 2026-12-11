@@ -1,0 +1,12 @@
+[package]
+name = "icatch-ptpip"
+description = "PTP/IP client for action cameras built on iCatch Technology chipsets (e.g. Wolfang GA300)"
+keywords = ["ptp", "ptpip", "camera", "icatch", "action-camera"]
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+chrono.workspace = true

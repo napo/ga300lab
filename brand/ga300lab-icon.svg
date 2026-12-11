@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>GA300Lab</title>
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00b4ff"/><stop offset="1" stop-color="#1565ff"/>
+    </linearGradient>
+    <linearGradient id="bluetext" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#00b4ff"/><stop offset="1" stop-color="#1565ff"/>
+    </linearGradient>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a3f47"/><stop offset="0.5" stop-color="#22262c"/><stop offset="1" stop-color="#121418"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5a606a"/><stop offset="0.5" stop-color="#1c1f24"/><stop offset="1" stop-color="#0c0e11"/>
+    </linearGradient>
+    <radialGradient id="glass" cx="0.42" cy="0.38" r="0.7">
+      <stop offset="0" stop-color="#7fe0ff"/><stop offset="0.35" stop-color="#1e7bff"/><stop offset="0.75" stop-color="#0a2a7a"/><stop offset="1" stop-color="#050b24"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="220" fill="#0d1b2a"/>
+  <path d="M 822.1 427.1 A 330.0 330.0 0 1 1 483.2 211.3" fill="none" stroke="#2a4a78" stroke-width="29.9" stroke-linecap="round"/>
+  <path d="M 682.6 335.6 A 77.0 77.0 0 0 1 791.4 444.4" fill="none" stroke="url(#blue)" stroke-width="24.2" stroke-linecap="round" opacity="1.00"/>
+  <path d="M 647.6 300.6 A 126.5 126.5 0 0 1 826.4 479.4" fill="none" stroke="url(#blue)" stroke-width="24.2" stroke-linecap="round" opacity="0.88"/>
+  <path d="M 612.6 265.6 A 176.0 176.0 0 0 1 861.4 514.4" fill="none" stroke="url(#blue)" stroke-width="24.2" stroke-linecap="round" opacity="0.76"/>
+  
+  <g>
+    <rect x="281.5" y="376.0" width="103.5" height="25.3" rx="6.9" fill="#23272e"/>
+    <rect x="302.2" y="367.9" width="34.5" height="11.5" rx="3.4" fill="#ff3b30"/>
+    <rect x="247.0" y="387.5" width="506.0" height="345.0" rx="39.1" fill="url(#body)"/>
+    <rect x="250.5" y="390.9" width="499.1" height="338.1" rx="35.6" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="3.4"/>
+    <rect x="448.2" y="417.4" width="296.7" height="285.2" rx="25.3" fill="#14171c" stroke="#3a3f48" stroke-width="2.3"/>
+    <circle cx="609.2" cy="565.8" r="124.2" fill="url(#ring)"/>
+    <circle cx="609.2" cy="565.8" r="99.4" fill="#07090c"/>
+    <circle cx="609.2" cy="565.8" r="86.9" fill="url(#glass)"/>
+    <circle cx="609.2" cy="565.8" r="37.3" fill="#04101f" opacity="0.85"/>
+    <circle cx="609.2" cy="565.8" r="16.1" fill="#0b2a55"/>
+    <ellipse cx="574.5" cy="526.0" rx="24.8" ry="13.7" transform="rotate(-35 574.5 526.0)" fill="#ffffff" opacity="0.55"/>
+    <circle cx="646.5" cy="603.0" r="6.2" fill="#ffffff" opacity="0.35"/>
+    <rect x="293.0" y="442.7" width="94.3" height="94.3" rx="18.4" fill="#1b1f25" stroke="#454b55" stroke-width="2.3"/>
+    <path d="M 326.6 470.6 A 18.9 18.9 0 1 0 353.7 470.6" fill="none" stroke="#dfe3ea" stroke-width="4.6" stroke-linecap="round"/>
+    <line x1="340.1" y1="462.5" x2="340.1" y2="481.4" stroke="#dfe3ea" stroke-width="4.6" stroke-linecap="round"/>
+    <rect x="316.6" y="514.4" width="47.1" height="4.6" rx="2.3" fill="#9aa1ab"/>
+  </g>
+</svg>

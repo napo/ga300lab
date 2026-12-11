@@ -1,0 +1,14 @@
+[workspace]
+members = ["crates/icatch-ptpip", "crates/ga300-cli"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/napo/GA300Lab"
+authors = ["Maurizio Napolitano"]
+
+[workspace.dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+icatch-ptpip = { path = "crates/icatch-ptpip" }

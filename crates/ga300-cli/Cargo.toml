@@ -1,0 +1,16 @@
+[package]
+name = "ga300-cli"
+description = "Command-line remote control for the Wolfang GA300 action camera over Wi-Fi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "ga300"
+path = "src/main.rs"
+
+[dependencies]
+icatch-ptpip.workspace = true
+chrono.workspace = true
