@@ -7,6 +7,8 @@
 
 # GA300Lab
 
+[![CI](https://github.com/napo/ga300lab/actions/workflows/ci.yml/badge.svg)](https://github.com/napo/ga300lab/actions/workflows/ci.yml)
+
 [English](README.md) · **Italiano**
 
 Toolkit open source per l'action camera **Wolfang GA300**: controllo remoto da
@@ -75,6 +77,11 @@ I messaggi sono in inglese o in italiano. La lingua si sceglie con
 | `app/` | App multipiattaforma (Tauri v2 + React) |
 | `docs/protocol.md` | Cosa si sa del protocollo della camera (in inglese) |
 | `brand/` | Logo e icona (SVG/PNG); `make_logo.py` li rigenera |
+
+## Release
+
+Il push di un tag come `v0.1.0` pubblica una release su GitHub con il comando
+`ga300` per Linux (x86_64, ARM64), macOS (Apple Silicon, Intel) e Windows.
 
 ## Licenza
 
