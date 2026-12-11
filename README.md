@@ -31,7 +31,7 @@ reports are welcome.
 | File list, photo download | implemented |
 | Video download (FTP), live view (RTSP) | planned |
 | Phone GPS track → GPX / geotagged media | planned |
-| Android app (Tauri v2) | planned |
+| App for Android, Linux, macOS, Windows (Tauri v2) | first version, see [app/](app/README.md) |
 
 ## Build
 
@@ -71,6 +71,7 @@ then `GA300_LANG`, then the system locale (`LANG`); the default is English.
 |---|---|
 | `crates/icatch-ptpip` | Library: PTP/IP client for iCatch-based cameras. May work with other cameras of the same family |
 | `crates/ga300-cli` | The `ga300` command |
+| `app/` | Cross-platform app (Tauri v2 + React) |
 | `docs/protocol.md` | What is known about the camera's protocol |
 | `brand/` | Logo and icon (SVG/PNG); `make_logo.py` regenerates them |
 

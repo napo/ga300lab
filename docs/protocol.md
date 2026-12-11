@@ -53,32 +53,41 @@ setup crashed the camera.
 
 ## Properties
 
-From `gphoto2 --summary` on a GA300. Names marked `?` are guesses to verify.
+Codes and value tables come from the iCatch SDK inside the vendor app
+(`PropertyId` and its value maps), matched against `gphoto2 --summary` on a
+GA300. All of them are writable unless marked ro.
 
 | Code | Type | Meaning | Values |
 |---|---|---|---|
-| 0x5001 | u8 ro | battery level | 0, 33, 66, 100 |
-| 0x5003 | str | photo size | 5664x4248 … 1600x1200 |
-| 0x5005 | u16 | white balance | 1–5 (1 is probably auto) |
-| 0x500F | u16 | ISO | 0 (auto), 100 … 3200 |
-| 0x5010 | i16 | exposure compensation | −2000 … 2000 (thousandths of a stop) |
+| 0x5001 | u8 ro | battery level | 0, 33, 66, 100 (255 seen: probably external power) |
+| 0x5003 | str | photo size | `5664x4248` … `1600x1200` |
+| 0x5005 | u16 | white balance | 1 auto, 2 daylight, 3 cloudy, 4 fluorescent, 5 incandescent |
+| 0x500F | u16 | ISO | 0 auto, 100 … 3200 |
 | 0x5011 | str | date/time | `YYYYMMDDThhmmss` |
-| 0x5012 | u32 | self-timer | 0, 2000, 5000, 10000 ms |
-| 0x5013 | u16 | still capture mode | 1 single, 2 burst |
-| 0x5018 | u16 | burst count | 1, 2, 5, 6, 7 |
-| 0x501A / 0x501B | u16 / u32 | timelapse count / interval | |
+| 0x5012 | u32 | self-timer | 0 off, 2000, 5000, 10000 ms |
+| 0x5018 | u16 | burst | 1 off, 2 = 3 shots, 3 = 5, 5 = 7, 4 = 10, 6 = 15, 7 = 30, 0 high speed |
+| 0x501A | u16 | timelapse duration | minutes; 65535 unlimited |
+| 0x501B | u32 | timelapse interval | seconds; 0 off |
 | 0x501E | str ro | model | `GA300` |
 | 0x501F | str ro | firmware | `V3.1.2.1-A` |
 | 0xD604 | u16 | camera mode | see Recording |
 | 0xD605 | str | video size and fps | `3840x2160 60` … `1280x720 60` |
-| 0xD606 | u8 | light frequency? | 0, 1, 2 |
-| 0xD607 | u8 | date stamp? | 1, 2, 3 |
-| 0xD720 | u32 | auto power-off? | 0, 60, 180, 300 s |
-| 0xD725 | u32 | screen saver? | 0, 60, 180, 300 s |
+| 0xD606 | u8 | light frequency | 0 50 Hz, 1 60 Hz, 2 auto |
+| 0xD607 | u8 | date stamp | 1 off, 2 date, 3 date and time |
+| 0xD615 | u8 | slow motion | 0 off, 1 on |
+| 0xD720 | u32 | screen saver | seconds; 0 off |
+| 0xD723 | u32 | exposure compensation | bit 31 = negative, bit 30 = tenths, low 24 bits = value (`0x80000002` = −2 EV) |
+| 0xD724 | u32 | image stabilisation | 0 off, 1 on |
+| 0xD725 | u32 | video file length (loop recording) | seconds; 0 unlimited |
+| 0xD726 | u32 | fast-motion movie | 0 off, else speed factor (2×, 4×, …) |
+| 0xD727 | u32 | wind noise reduction | 0 off, 1 on |
+| 0xD7FD | u32 | video recording time | meaning to be confirmed |
 | 0xD801 / 0xD83E | str | firmware update file `G:\SPHOST.BRN` | **do not write** |
 
-Unknown codes are best mapped by changing a setting on the camera and running
-`ga300 props` again.
+The standard 0x5010 (exposure bias, thousandths of a stop) is also exposed, but
+the vendor app uses 0xD723. Other SDK codes not reported by the GA300 (auto
+power-off 0xD721, power-on auto record 0xD722, upside-down 0xD614) are not
+supported by this camera.
 
 ## Bluetooth and the remote
 

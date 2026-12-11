@@ -347,6 +347,36 @@ impl fmt::Display for PropDesc {
 }
 
 #[derive(Debug, Clone)]
+pub struct StorageInfo {
+    pub max_capacity: u64,
+    pub free_bytes: u64,
+    pub free_images: u32,
+    pub description: String,
+    pub label: String,
+}
+
+impl StorageInfo {
+    pub fn parse(data: &[u8]) -> Result<Self> {
+        let mut r = Reader::new(data);
+        let _storage_type = r.u16()?;
+        let _fs_type = r.u16()?;
+        let _access = r.u16()?;
+        let max_capacity = r.u64()?;
+        let free_bytes = r.u64()?;
+        let free_images = r.u32()?;
+        let description = r.string().unwrap_or_default();
+        let label = r.string().unwrap_or_default();
+        Ok(Self {
+            max_capacity,
+            free_bytes,
+            free_images,
+            description,
+            label,
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
 pub struct ObjectInfo {
     pub storage_id: u32,
     pub format: u16,
@@ -486,9 +516,7 @@ pub fn response_name(c: u16) -> &'static str {
     }
 }
 
-/// Standard names plus *hypotheses* for iCatch vendor codes (marked with '?').
-/// The '?' ones must be confirmed by changing the setting on the camera and
-/// re-reading the value.
+/// Standard names plus iCatch vendor codes (from the iCatch SDK's PropertyId).
 pub fn prop_name(c: u16) -> &'static str {
     match c {
         0x5001 => "BatteryLevel",
@@ -510,12 +538,25 @@ pub fn prop_name(c: u16) -> &'static str {
         0x501B => "TimelapseInterval",
         0x501E => "Artist(=model)",
         0x501F => "Copyright(=firmware)",
-        0xD604 => "CameraMode(1=video,17=REC,3=foto)",
+        0xD604 => "CameraMode(1=video,17=REC,3=photo)",
         0xD605 => "VideoSize",
-        0xD606 => "LightFrequency?",
-        0xD607 => "DateStamp?",
-        0xD720 => "AutoPowerOff?",
-        0xD725 => "ScreenSaver?",
+        0xD606 => "LightFrequency",
+        0xD607 => "DateStamp",
+        0xD614 => "UpsideDown",
+        0xD615 => "SlowMotion",
+        0xD720 => "ScreenSaver",
+        0xD721 => "AutoPowerOff",
+        0xD722 => "PowerOnAutoRecord",
+        0xD723 => "ExposureCompensation(vendor)",
+        0xD724 => "ImageStabilization",
+        0xD725 => "VideoFileLength",
+        0xD726 => "FastMotionMovie",
+        0xD727 => "WindNoiseReduction",
+        0xD72A => "CaptureInVideoRecord",
+        0xD733 => "CameraSwitch",
+        0xD7FC => "VideoSizeFlow",
+        0xD7FD => "VideoRecordingTime",
+        0xD7FF => "SupportPreview",
         0xD801 | 0xD83E => "FirmwareFile(DO NOT WRITE)",
         _ => "",
     }
