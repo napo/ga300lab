@@ -21,6 +21,9 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 what="${1:-all}"
 mkdir -p "$DIR" && chmod 700 "$DIR"
 
+command -v gh >/dev/null || { echo "gh (GitHub CLI) is needed"; exit 1; }
+gh auth status >/dev/null 2>&1 || { echo "Log in first: gh auth login"; exit 1; }
+
 password() { # random password, stored next to the key
   local f="$1"
   [ -f "$f" ] || { openssl rand -base64 24 | tr -d '\n' > "$f"; chmod 600 "$f"; }
@@ -31,6 +34,8 @@ if [ "$what" = all ] || [ "$what" = updater ]; then
   key="$DIR/ga300lab-updater.key"
   pass=$(password "$DIR/ga300lab-updater.password")
   if [ ! -f "$key" ]; then
+    # The Tauri CLI comes with the app's npm dependencies.
+    [ -x "$ROOT/app/node_modules/.bin/tauri" ] || (cd "$ROOT/app" && npm ci)
     (cd "$ROOT/app" && npx tauri signer generate --ci -w "$key" -p "$pass")
   fi
   gh secret set TAURI_SIGNING_PRIVATE_KEY --repo "$REPO" < "$key"
@@ -46,6 +51,7 @@ if [ "$what" = all ] || [ "$what" = updater ]; then
 fi
 
 if [ "$what" = all ] || [ "$what" = android ]; then
+  command -v keytool >/dev/null || { echo "keytool is needed: install a JDK (e.g. openjdk-17-jdk)"; exit 1; }
   ks="$DIR/ga300lab-android.jks"
   pass=$(password "$DIR/ga300lab-android.password")
   if [ ! -f "$ks" ]; then
