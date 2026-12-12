@@ -8,6 +8,20 @@ Version numbers: the middle number changes when something new arrives, the last 
 
 Notes in Italian and English for each version are in [docs/releases](docs/releases).
 
+## 0.1.1 — 2026-12-12
+
+First release published with installable apps. The `v0.1.0` tag was created before the work reached `main` and has no release: 0.1.1 contains everything described for 0.1.0.
+
+#### New
+
+- **Apps for Android, Windows, macOS and Linux** (iPhone/iPad experimental, unsigned IPA), in English and Italian, with the GA300Lab icon on Android too.
+- **Remote control over Wi-Fi**, an **alarm** if recording stops, **every camera setting**.
+- **GPS track from the phone** as GPX, and the **`ga300` command** to download files and geotag photos and videos.
+- **Automatic updates**: from this version the app tells you when a new one is out (on desktop it updates itself after you confirm; on Android it opens the signed APK).
+- **Project website**: https://napo.github.io/ga300lab/
+
+Not yet tried on the real camera: the list of tests is in issue #3.
+
 ## 0.1.0 — 2026-12-12
 
 First release of GA300Lab, the open-source toolkit for the Wolfang GA300 action camera, independent of the vendor app.
