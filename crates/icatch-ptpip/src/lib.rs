@@ -8,7 +8,9 @@
 
 pub mod client;
 pub mod ftp;
+pub mod h264;
 pub mod ptp;
 pub mod ptpip;
+pub mod rtsp;
 
 pub use client::{Camera, DEFAULT_HOST};

@@ -67,6 +67,13 @@ export function createDemoCamera(): Backend {
       await wait(400);
       return { model: "GA300", firmware: "V3.1.2.1-A (demo)", clock: null };
     },
+    async liveStart() {
+      throw new Error("The live view needs a real camera.");
+    },
+    async liveStop() {},
+    async onLiveEnded() {
+      return () => {};
+    },
     async disconnect() {
       lost = null;
     },

@@ -35,7 +35,8 @@ benvenute segnalazioni di prove sulla camera vera.
 | Elenco file, download foto | implementato |
 | Download dei file via FTP, con ripresa | implementato, da confermare sulla camera |
 | Abbinamento GPX: GPS nelle foto, un .gpx per video | implementato |
-| Live view (RTSP), registrazione GPS nell'app | in programma |
+| Vista dal vivo nell'app (RTSP, H.264), `ga300 live-probe` | funziona sulla camera vera (640x360) |
+| Registrazione GPS nell'app | implementato |
 | App per Android, Linux, macOS, Windows (Tauri v2) | prima versione, vedi [app/](app/README.md) |
 
 ## Compilazione

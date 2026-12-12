@@ -52,15 +52,28 @@ UTC or the end time). `ga300 geotag --dry-run` prints the computed times.
 
 ## Live view
 
-RTSP URL as built by the SDK:
+Tested on a real GA300. RTSP URL, as built by the iCatch SDK:
 
 ```
 rtsp://192.168.1.1/H264?W=<width>&H=<height>&FPS=<fps>&BR=<bitrate>
 ```
 
-(`MJPG?W=…` also exists.) Working values and any required setup step are still
-to be confirmed. On some iCatch cameras, opening the stream without the app's
-setup crashed the camera.
+- `OPTIONS`, `DESCRIBE`, `SETUP` and `PLAY` work with no extra setup step, with
+  an open PTP/IP session. The camera did not crash.
+- The `MJPG?W=…` path of the SDK is **not** available: the camera answers with
+  the H.264 description anyway.
+- The stream is H.264 High, level 4.0 (`profile-level-id=640028`), RTP payload
+  type 96, packetization-mode 1. SPS and PPS come in the SDP
+  (`sprop-parameter-sets`) and **not** in the stream, which only carries
+  non-IDR (type 1) and IDR (type 5) slices, a keyframe about every half second.
+- `W` and `H` are honoured (640x360 gives 640x360). About 28 fps at
+  `FPS=15&BR=2000000`, about 850 kbit/s. 1280x720 is untested.
+- RTP is requested over the control connection (`RTP/AVP/TCP;interleaved=0-1`),
+  which avoids UDP ports on the phone.
+- In the app the backend (`app/src-tauri/src/live.rs`) sends access units to
+  the UI, which decodes them with WebCodecs (`app/src/live.ts`).
+  `ga300 live-probe --play N` saves the raw stream as `live.h264`.
+- Not yet known: behaviour of the stream while the camera is recording.
 
 ## Properties
 

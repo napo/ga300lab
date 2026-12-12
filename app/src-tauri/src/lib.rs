@@ -4,6 +4,7 @@
 //! The camera library is blocking, so every command runs on a blocking thread
 //! and holds the session lock only for the duration of one exchange.
 
+mod live;
 mod tracks;
 
 use icatch_ptpip::Camera;
@@ -14,9 +15,12 @@ use serde::Serialize;
 use serde_json::Value;
 use std::net::{Shutdown, TcpStream};
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::atomic::AtomicBool;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
+use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{AppHandle, Emitter, Manager};
 
 /// Settings shown in the UI, in display order. Only those the camera reports
@@ -43,6 +47,7 @@ const SETTINGS: &[u16] = &[
 
 struct Session {
     id: u64,
+    host: String,
     cam: Camera,
     events: TcpStream,
     properties: Vec<u16>,
@@ -51,6 +56,8 @@ struct Session {
 #[derive(Default)]
 struct AppState {
     session: Mutex<Option<Session>>,
+    /// Stop flag of the running live view, if any.
+    live: Mutex<Option<Arc<AtomicBool>>>,
     next_id: AtomicU64,
 }
 
@@ -203,6 +210,7 @@ async fn connect(
 
         *state.session.lock().map_err(|e| e.to_string())? = Some(Session {
             id,
+            host: host.clone(),
             cam,
             events,
             properties: info.properties,
@@ -221,6 +229,7 @@ async fn connect(
 async fn disconnect(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
+        stop_live(&state);
         if let Some(s) = state.session.lock().map_err(|e| e.to_string())?.take() {
             let _ = s.events.shutdown(Shutdown::Both);
             // Camera's Drop closes the PTP session.
@@ -229,6 +238,61 @@ async fn disconnect(app: AppHandle) -> Result<(), String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+fn stop_live(state: &AppState) {
+    if let Ok(mut g) = state.live.lock()
+        && let Some(flag) = g.take()
+    {
+        flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// Starts the live view. Frames arrive on `on_frame` (see `live.rs`); the
+/// event `live-ended` is emitted when the stream stops by itself.
+#[tauri::command]
+async fn live_start(
+    app: AppHandle,
+    width: u32,
+    height: u32,
+    on_frame: Channel<InvokeResponseBody>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let host = state
+            .session
+            .lock()
+            .map_err(|e| e.to_string())?
+            .as_ref()
+            .map(|s| s.host.clone())
+            .ok_or("not connected")?;
+        stop_live(&state);
+        let stream = live::open(&host, width, height)?;
+        let stop = Arc::new(AtomicBool::new(false));
+        *state.live.lock().map_err(|e| e.to_string())? = Some(stop.clone());
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            let reason = live::run(stream, stop.clone(), |m| {
+                on_frame.send(InvokeResponseBody::Raw(m)).is_ok()
+            });
+            // Clear the handle only if it is still ours.
+            let state = app2.state::<AppState>();
+            if let Ok(mut g) = state.live.lock()
+                && g.as_ref().is_some_and(|f| Arc::ptr_eq(f, &stop))
+            {
+                g.take();
+            }
+            let _ = app2.emit("live-ended", reason);
+        });
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn live_stop(app: AppHandle) {
+    stop_live(&app.state::<AppState>());
 }
 
 #[tauri::command]
@@ -460,6 +524,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             connect,
             disconnect,
+            live_start,
+            live_stop,
             status,
             rec_start,
             rec_stop,

@@ -35,7 +35,8 @@ reports are welcome.
 | File list, photo download | implemented |
 | File download over FTP, with resume | implemented, to be confirmed on the camera |
 | GPX matching: GPS in photos, a .gpx per video | implemented |
-| Live view (RTSP), GPS recording in the app | planned |
+| Live view in the app (RTSP, H.264), `ga300 live-probe` | works on the real camera (640x360) |
+| GPS recording in the app | implemented |
 | App for Android, Linux, macOS, Windows (Tauri v2) | first version, see [app/](app/README.md) |
 
 ## Build

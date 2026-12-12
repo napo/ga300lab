@@ -302,3 +302,8 @@ select:disabled { opacity: 0.6; }
 .update-actions { display: flex; gap: 0.5rem; }
 .check-row.plain { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid var(--line); }
 a { color: var(--blue-2); }
+
+/* Live view */
+.live-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; margin-bottom: 0.8rem; }
+.live-canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+.live-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem; text-align: center; color: #9aa; font-size: 0.95rem; }

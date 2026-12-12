@@ -45,6 +45,11 @@ export interface Backend {
   capture(): Promise<void>;
   settings(): Promise<Setting[]>;
   setSetting(code: number, value: SettingValue): Promise<SettingValue>;
+  /** Starts the live view; `onFrame` gets each message (see src-tauri/src/live.rs). */
+  liveStart(width: number, height: number, onFrame: (m: ArrayBuffer) => void): Promise<void>;
+  liveStop(): Promise<void>;
+  /** Subscribes to the end of the live view; `reason` is set if it failed. */
+  onLiveEnded(cb: (reason: string | null) => void): Promise<() => void>;
   /** Subscribes to camera events and to connection loss; returns an unsubscribe function. */
   subscribe(onEvent: (e: CameraEvent) => void, onLost: (reason: string) => void): Promise<() => void>;
 }
@@ -70,6 +75,17 @@ function tauriBackend(): Backend {
     capture: () => call("capture"),
     settings: () => call("settings"),
     setSetting: (code, value) => call("set_setting", { code, value }),
+    async liveStart(width, height, onFrame) {
+      const { Channel } = await core;
+      const ch = new Channel<ArrayBuffer>();
+      ch.onmessage = onFrame;
+      await call("live_start", { width, height, onFrame: ch });
+    },
+    liveStop: () => call("live_stop"),
+    async onLiveEnded(cb) {
+      const { listen } = await event;
+      return listen<string | null>("live-ended", (e) => cb(e.payload));
+    },
     async subscribe(onEvent, onLost) {
       const { listen } = await event;
       const un1 = await listen<CameraEvent>("camera-event", (e) => onEvent(e.payload));

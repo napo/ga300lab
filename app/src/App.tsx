@@ -4,6 +4,7 @@ import { useI18n } from "./i18n";
 import { AboutPage } from "./pages/AboutPage";
 import { ConnectPage } from "./pages/ConnectPage";
 import { GpsPage } from "./pages/GpsPage";
+import { LivePage } from "./pages/LivePage";
 import { RemotePage } from "./pages/RemotePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { useCamera } from "./useCamera";
@@ -20,7 +21,7 @@ function loadWithRec(): boolean {
   }
 }
 
-type Tab = "remote" | "gps" | "settings" | "about";
+type Tab = "remote" | "live" | "gps" | "settings" | "about";
 
 export function App() {
   const { t } = useI18n();
@@ -88,6 +89,8 @@ export function App() {
           <AboutPage info={info} />
         ) : !backend ? (
           <ConnectPage initialHost={cam.state.lastHost} onConnect={cam.connect} />
+        ) : tab === "live" ? (
+          <LivePage backend={backend} />
         ) : tab === "remote" ? (
           <RemotePage
             backend={backend}
@@ -104,7 +107,7 @@ export function App() {
       </div>
 
       <nav className="bottomnav">
-        {(["remote", "gps", "settings", "about"] as Tab[]).map((k) => (
+        {(["remote", "live", "gps", "settings", "about"] as Tab[]).map((k) => (
           <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
             <NavIcon tab={k} />
             <span>{t(`nav.${k}`)}</span>
@@ -142,6 +145,13 @@ function NavIcon({ tab }: { tab: Tab }) {
       <svg {...common}>
         <circle cx="12" cy="12" r="9" />
         <circle cx="12" cy="12" r="4" fill="currentColor" />
+      </svg>
+    );
+  if (tab === "live")
+    return (
+      <svg {...common} strokeLinecap="round" strokeLinejoin="round">
+        <rect x="3" y="6" width="13" height="12" rx="2" />
+        <path d="M16 10l5-3v10l-5-3z" />
       </svg>
     );
   if (tab === "gps")

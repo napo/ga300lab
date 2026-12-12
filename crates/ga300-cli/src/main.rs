@@ -234,6 +234,7 @@ fn run(mut args: Vec<String>, t: &'static Texts) -> Res<()> {
             ftp.quit();
         }
         "fetch" => fetch(&host, rest, t)?,
+        "live-probe" => live_probe(&host, rest, t)?,
         "raw" => {
             let code = code_arg(rest.first(), t)?;
             if matches!(code, 0x100B | 0x100F | 0x1010) && !force {
@@ -484,4 +485,122 @@ fn geotag(rest: &[String], t: &Texts) -> Res<()> {
     let written = write_results(&matches, &out)?;
     println!("{}", fill(t.geo_written, &[&written.len(), &out.display()]));
     Ok(())
+}
+
+/// Live view test. Cautious by design: without `--play` it only asks for the
+/// stream description (OPTIONS + DESCRIBE), which starts nothing. With
+/// `--play N` it streams for N seconds and saves the raw H.264 stream.
+fn live_probe(host: &str, rest: &[String], t: &Texts) -> Res<()> {
+    use icatch_ptpip::rtsp::{Item, RtspClient, parse_rtp};
+
+    let (_, opts) = options(rest, &["--size", "--url", "--play", "--out"], &[], t)?;
+    let (w, h) = opt(&opts, "--size")
+        .and_then(|s| s.split_once('x'))
+        .and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))
+        .unwrap_or((640, 360));
+    let url = opt(&opts, "--url")
+        .map(String::from)
+        .unwrap_or_else(|| Camera::live_view_url(host, w, h, 15, 2_000_000));
+    let play: u64 = opt(&opts, "--play")
+        .map(|s| s.parse())
+        .transpose()?
+        .unwrap_or(0);
+
+    println!("URL: {url}");
+    let mut rtsp = RtspClient::connect(&url, Duration::from_secs(5))?;
+    let r = rtsp.options()?;
+    println!(
+        "OPTIONS -> {} {}  Public: {}",
+        r.status,
+        r.reason,
+        r.header("Public").unwrap_or("-")
+    );
+    let (r, media) = rtsp.describe()?;
+    println!(
+        "DESCRIBE -> {} {}\n{}",
+        r.status,
+        r.reason,
+        String::from_utf8_lossy(&r.body)
+    );
+    if play == 0 {
+        println!("(description only; add --play SECONDS to start the stream)");
+        return Ok(());
+    }
+    let video = media
+        .iter()
+        .find(|m| m.kind == "video")
+        .ok_or("no video track in the description")?;
+    let r = rtsp.setup_tcp(video, 0)?;
+    println!(
+        "SETUP -> {} {}  Transport: {}",
+        r.status,
+        r.reason,
+        r.header("Transport").unwrap_or("-")
+    );
+    let out = PathBuf::from(opt(&opts, "--out").unwrap_or("."));
+    std::fs::create_dir_all(&out)?;
+    let r = rtsp.play()?;
+    println!("PLAY -> {} {}", r.status, r.reason);
+
+    rtsp.set_read_timeout(Duration::from_secs(5))?;
+    let (mut packets, mut bytes, mut frames) = (0u64, 0u64, 0u32);
+    let mut types: std::collections::BTreeMap<u8, u64> = Default::default();
+    let mut dep = icatch_ptpip::h264::H264Depacketizer::new();
+    let mut annexb: Vec<u8> = video
+        .fmtp
+        .iter()
+        .flat_map(|f| icatch_ptpip::h264::parameter_sets(f))
+        .collect();
+    let mut nal_types: std::collections::BTreeMap<u8, u64> = Default::default();
+    let mut last_seq: Option<u16> = None;
+    let mut lost = 0u64;
+    let start = Instant::now();
+    let mut last_keepalive = Instant::now();
+    let result: Res<()> = (|| {
+        while start.elapsed() < Duration::from_secs(play) {
+            if last_keepalive.elapsed() > Duration::from_secs(20) {
+                rtsp.send_keepalive()?;
+                last_keepalive = Instant::now();
+            }
+            let Item::Packet { channel: 0, data } = rtsp.next_item()? else {
+                continue;
+            };
+            let Some(p) = parse_rtp(&data) else { continue };
+            packets += 1;
+            bytes += data.len() as u64;
+            *types.entry(p.payload_type).or_default() += 1;
+            if let Some(l) = last_seq
+                && p.sequence != l.wrapping_add(1)
+            {
+                lost += 1;
+                dep.reset();
+            }
+            last_seq = Some(p.sequence);
+            for n in dep.push(p.payload, &mut annexb) {
+                *nal_types.entry(n).or_default() += 1;
+            }
+            if p.marker {
+                frames += 1;
+            }
+        }
+        Ok(())
+    })();
+    rtsp.teardown();
+    if !annexb.is_empty() {
+        let f = out.join("live.h264");
+        std::fs::write(&f, &annexb)?;
+        println!(
+            "H.264 stream: {} kB -> {} (play it with: ffplay {})\nNAL types {nal_types:?} (5 = keyframe, 1 = other frame), sequence gaps: {lost}",
+            annexb.len() / 1000,
+            f.display(),
+            f.display()
+        );
+    }
+    let secs = start.elapsed().as_secs_f64().max(0.001);
+    println!(
+        "{packets} RTP packets, {:.0} kB, payload types {types:?}, {frames} frames ({:.1} fps)",
+        bytes as f64 / 1000.0,
+        frames as f64 / secs
+    );
+    result
 }

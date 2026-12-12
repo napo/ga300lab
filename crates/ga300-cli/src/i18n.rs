@@ -134,6 +134,8 @@ usage: ga300 [--host IP] [--lang en|it] [--force] <command> [args]
   raw <opcode> [param...]    send any operation and show the reply
   files                      list the files on the card (FTP)
   fetch [videos|photos|NAME...] [--out DIR]
+  live-probe [--size WxH] [--url URL] [--play SECONDS] [--out DIR]
+                             live view test: without --play it only reads the stream description
                              download files over FTP (resumes interrupted downloads)
   geotag <track.gpx> <files or folders> [--out DIR] [--tz +01:00] [--shift S] [--max-gap S] [--dry-run]
                              match photos and videos to a GPX track: photos get GPS
@@ -220,6 +222,8 @@ uso: ga300 [--host IP] [--lang en|it] [--force] <comando> [argomenti]
   raw <opcode> [param...]    invia un'operazione qualsiasi e mostra la risposta
   files                      elenca i file sulla scheda (FTP)
   fetch [videos|photos|NOME...] [--out DIR]
+  live-probe [--size WxH] [--url URL] [--play SECONDI] [--out DIR]
+                             prova del live view: senza --play legge solo la descrizione del flusso
                              scarica i file via FTP (riprende i download interrotti)
   geotag <traccia.gpx> <file o cartelle> [--out DIR] [--tz +01:00] [--shift S] [--max-gap S] [--dry-run]
                              abbina foto e video a una traccia GPX: GPS nell'EXIF delle
