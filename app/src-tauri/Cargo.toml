@@ -1,6 +1,6 @@
 [package]
 name = "ga300lab-app"
-version = "0.1.0"
+version = "0.1.1"
 description = "GA300Lab: remote control for the Wolfang GA300 action camera"
 authors = ["Maurizio Napolitano"]
 repository = "https://github.com/napo/GA300Lab"

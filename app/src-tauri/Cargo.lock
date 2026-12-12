@@ -1255,7 +1255,7 @@ dependencies = [
 
 [[package]]
 name = "ga300-geo"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "gpx",
@@ -1264,7 +1264,7 @@ dependencies = [
 
 [[package]]
 name = "ga300lab-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "ga300-geo",
@@ -1788,7 +1788,7 @@ dependencies = [
 
 [[package]]
 name = "icatch-ptpip"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
 ]
