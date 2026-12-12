@@ -5,6 +5,7 @@
 //! and holds the session lock only for the duration of one exchange.
 
 mod live;
+mod merge;
 mod tracks;
 
 use icatch_ptpip::Camera;
@@ -61,6 +62,8 @@ struct AppState {
     live: Mutex<Option<Arc<AtomicBool>>>,
     /// Cancel flag of the running file download, if any.
     transfer: Mutex<Option<Arc<AtomicBool>>>,
+    /// Cancel flag of the running video merge, if any.
+    merge: Mutex<Option<Arc<AtomicBool>>>,
     next_id: AtomicU64,
 }
 
@@ -228,6 +231,31 @@ async fn connect(
     .map_err(|e| e.to_string())?
 }
 
+/// The address to suggest in the connection form. Sends nothing.
+#[tauri::command]
+fn guess_host() -> String {
+    icatch_ptpip::discover::guess()
+}
+
+/// Looks for the camera on the networks of this device. With `scan`, if the
+/// likely addresses do not answer, the whole local network is tried.
+#[tauri::command]
+async fn find_camera(scan: bool) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        if icatch_ptpip::discover::local_addresses().is_empty() {
+            return Err("not connected to any Wi-Fi or local network".to_string());
+        }
+        Ok(
+            icatch_ptpip::discover::find(scan, Duration::from_millis(700))
+                .into_iter()
+                .map(|a| a.to_string())
+                .collect(),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn disconnect(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -309,6 +337,8 @@ struct RemoteFile {
     name: String,
     path: String,
     size: u64,
+    /// Date as the camera's FTP server prints it, e.g. `Dec 12 17:36`.
+    date: String,
     /// `video` or `photo`.
     kind: &'static str,
 }
@@ -351,6 +381,7 @@ async fn files_list(app: AppHandle) -> Result<Vec<RemoteFile>, String> {
                     name: e.name,
                     path: e.path,
                     size: e.size,
+                    date: e.date,
                     kind,
                 })
             })
@@ -374,12 +405,7 @@ async fn file_download(app: AppHandle, path: String) -> Result<String, String> {
             .and_then(|n| n.to_str())
             .ok_or("bad file name")?
             .to_string();
-        let dir = app
-            .state::<TrackState>()
-            .tracks_dir
-            .parent()
-            .map(|p| p.join("files"))
-            .ok_or("no download folder")?;
+        let dir = files_dir(&app)?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let dest = dir.join(&name);
 
@@ -428,6 +454,232 @@ async fn file_download(app: AppHandle, path: String) -> Result<String, String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// `<Downloads>/GA300Lab/files`: where downloads from the camera go.
+fn files_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    app.state::<TrackState>()
+        .tracks_dir
+        .parent()
+        .map(|p| p.join("files"))
+        .ok_or_else(|| "no download folder".to_string())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct FfmpegStatus {
+    available: bool,
+    version: Option<String>,
+}
+
+/// Whether videos can be joined here: needs `ffmpeg` on this computer
+/// (not possible on phones).
+#[tauri::command]
+fn ffmpeg_status() -> FfmpegStatus {
+    let found = if cfg!(mobile) {
+        None
+    } else {
+        merge::find_ffmpeg()
+    };
+    FfmpegStatus {
+        available: found.is_some(),
+        version: found.map(|(_, v)| v),
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalVideo {
+    name: String,
+    size: u64,
+}
+
+/// Videos already downloaded from the camera, by name.
+#[tauri::command]
+fn local_videos(app: AppHandle) -> Result<Vec<LocalVideo>, String> {
+    let dir = files_dir(&app)?;
+    let mut out: Vec<LocalVideo> = std::fs::read_dir(&dir)
+        .map(|rd| {
+            rd.filter_map(Result::ok)
+                .filter(|e| {
+                    ga300_geo::media::kind_of(&e.path()) == Some(ga300_geo::media::Kind::Video)
+                })
+                .filter_map(|e| {
+                    Some(LocalVideo {
+                        name: e.file_name().into_string().ok()?,
+                        size: e.metadata().ok()?.len(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct MergeProgress {
+    fraction: Option<f64>,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct MergeDone {
+    path: Option<String>,
+    error: Option<String>,
+}
+
+/// Joins the downloaded videos `names` (in this order) into one file in
+/// `<Downloads>/GA300Lab/merged`, converting as the preset says. Progress
+/// comes as `merge-progress`, the end as `merge-done`.
+#[tauri::command]
+async fn merge_start(
+    app: AppHandle,
+    names: Vec<String>,
+    preset: String,
+    output: String,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let preset = merge::preset(&preset).ok_or("unknown format")?;
+        let (ffmpeg, _) = merge::find_ffmpeg().ok_or("ffmpeg is not installed")?;
+        let dir = files_dir(&app)?;
+        let mut inputs = Vec::new();
+        for n in &names {
+            // Names only: nothing outside the downloads folder.
+            if std::path::Path::new(n).file_name().and_then(|s| s.to_str()) != Some(n.as_str()) {
+                return Err(format!("bad file name: {n}"));
+            }
+            let p = dir.join(n);
+            if !p.is_file() {
+                return Err(format!("{n} is not downloaded"));
+            }
+            inputs.push(p);
+        }
+        if inputs.is_empty() {
+            return Err("choose at least one video".to_string());
+        }
+        let out_dir = dir.parent().ok_or("no folder")?.join("merged");
+        std::fs::create_dir_all(&out_dir).map_err(|e| e.to_string())?;
+        let out = merge::output_path(&out_dir, &output, preset.ext);
+
+        let state = app.state::<AppState>();
+        let cancel = Arc::new(AtomicBool::new(false));
+        {
+            let mut g = state.merge.lock().map_err(|e| e.to_string())?;
+            if g.is_some() {
+                return Err("another merge is running".to_string());
+            }
+            *g = Some(cancel.clone());
+        }
+        let app2 = app.clone();
+        std::thread::spawn(move || {
+            let mut last = std::time::Instant::now() - Duration::from_secs(1);
+            let r = merge::run(&ffmpeg, &inputs, preset, &out, &cancel, |fraction| {
+                if last.elapsed() >= Duration::from_millis(300) {
+                    last = std::time::Instant::now();
+                    let _ = app2.emit("merge-progress", MergeProgress { fraction });
+                }
+            });
+            if let Ok(mut g) = app2.state::<AppState>().merge.lock() {
+                g.take();
+            }
+            let done = match r {
+                Ok(()) => MergeDone {
+                    path: Some(out.display().to_string()),
+                    error: None,
+                },
+                Err(e) => MergeDone {
+                    path: None,
+                    error: Some(e),
+                },
+            };
+            let _ = app2.emit("merge-done", done);
+        });
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn merge_cancel(app: AppHandle) {
+    if let Ok(g) = app.state::<AppState>().merge.lock()
+        && let Some(f) = g.as_ref()
+    {
+        f.store(true, Ordering::Relaxed);
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct DeleteResult {
+    path: String,
+    error: Option<String>,
+}
+
+/// Only photos and videos in the card's folders may be deleted: a path made
+/// of plain components, no hidden folders and no `..`.
+fn deletable(path: &str) -> bool {
+    path.starts_with('/')
+        && !path
+            .split('/')
+            .skip(1)
+            .any(|c| c.is_empty() || c == ".." || c.starts_with('.'))
+        && ga300_geo::media::kind_of(std::path::Path::new(path)).is_some()
+}
+
+/// Deletes files from the card, one by one, and reports each result.
+/// Irreversible; refused while recording.
+#[tauri::command]
+async fn files_delete(app: AppHandle, paths: Vec<String>) -> Result<Vec<DeleteResult>, String> {
+    let recording =
+        with_session(app.clone(), |s| Ok(s.cam.camera_mode()? == mode::VIDEO_ON)).await?;
+    if recording {
+        return Err("recording in progress".to_string());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let host = session_host(&app.state::<AppState>())?;
+        let mut ftp = Ftp::connect(&host).map_err(|e| e.to_string())?;
+        let mut out = Vec::new();
+        for path in paths {
+            let error = if !deletable(&path) {
+                Some("not a photo or video on the card".to_string())
+            } else {
+                ftp.delete(&path).err().map(|e| e.to_string())
+            };
+            out.push(DeleteResult { path, error });
+        }
+        ftp.quit();
+        Ok(out)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LocalFile {
+    name: String,
+    size: u64,
+}
+
+/// Files already downloaded from the camera (name and size), to mark them.
+#[tauri::command]
+fn local_files(app: AppHandle) -> Result<Vec<LocalFile>, String> {
+    let dir = files_dir(&app)?;
+    Ok(std::fs::read_dir(&dir)
+        .map(|rd| {
+            rd.filter_map(Result::ok)
+                .filter_map(|e| {
+                    Some(LocalFile {
+                        name: e.file_name().into_string().ok()?,
+                        size: e.metadata().ok()?.len(),
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default())
 }
 
 #[tauri::command]
@@ -667,12 +919,20 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             connect,
+            guess_host,
+            find_camera,
             disconnect,
             live_start,
             live_stop,
             files_list,
             file_download,
             file_cancel,
+            files_delete,
+            local_files,
+            ffmpeg_status,
+            local_videos,
+            merge_start,
+            merge_cancel,
             status,
             rec_start,
             rec_stop,
@@ -688,6 +948,23 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running GA300Lab");
+}
+
+#[cfg(test)]
+mod delete_tests {
+    use super::deletable;
+
+    #[test]
+    fn only_plain_media_paths_can_be_deleted() {
+        assert!(deletable("/JPG/20261212_173640.JPG"));
+        assert!(deletable("/VIDEO/clip.mov"));
+        assert!(!deletable("JPG/a.JPG"));
+        assert!(!deletable("/JPG/../a.JPG"));
+        assert!(!deletable("/.Trash-1000/files/a.JPG"));
+        assert!(!deletable("/JPG//a.JPG"));
+        assert!(!deletable("/JPG/notes.txt"));
+        assert!(!deletable("/"));
+    }
 }
 
 #[cfg(test)]

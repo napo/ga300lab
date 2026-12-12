@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Minimal passive-mode FTP client for the camera's file server (port 21).
 //!
-//! The iCatch SDK logs in as `wificam` / `wificam` and uses `LIST -aL`, `SIZE`,
+//! The camera takes `anonymous` / `anonymous` and `LIST -aL`, `SIZE`,
 //! `MDTM`, `REST` and `RETR`. Downloads resume where a partial file stops.
 
 use std::fs::OpenOptions;
@@ -11,8 +11,8 @@ use std::path::Path;
 use std::time::Duration;
 
 pub const PORT: u16 = 21;
-pub const USER: &str = "wificam";
-pub const PASSWORD: &str = "wificam";
+pub const USER: &str = "anonymous";
+pub const PASSWORD: &str = "anonymous";
 
 #[derive(Debug)]
 pub enum FtpError {
@@ -45,6 +45,9 @@ pub struct Entry {
     pub name: String,
     pub is_dir: bool,
     pub size: u64,
+    /// Date as printed by the server, e.g. `Dec 12 17:36` (no time zone, and
+    /// the year only for old files).
+    pub date: String,
     /// Full path on the camera, e.g. `/DCIM/100MEDIA/FILE0001.MP4`.
     pub path: String,
 }
@@ -53,6 +56,11 @@ pub struct Ftp {
     ctrl: BufReader<TcpStream>,
     host: String,
     timeout: Duration,
+    /// Print the FTP dialogue to stderr (env `GA300_FTP_DEBUG=1`).
+    debug: bool,
+    /// Which way of listing the camera accepted, so a failing form is not
+    /// retried for every directory.
+    list_style: usize,
 }
 
 impl Ftp {
@@ -71,6 +79,8 @@ impl Ftp {
             ctrl: BufReader::new(s),
             host: host.to_string(),
             timeout,
+            debug: std::env::var_os("GA300_FTP_DEBUG").is_some(),
+            list_style: 0,
         };
         ftp.expect(&[220])?;
         let (code, _) = ftp.cmd(&format!("USER {user}"))?;
@@ -84,9 +94,22 @@ impl Ftp {
     }
 
     fn send(&mut self, line: &str) -> Result<()> {
-        let s = self.ctrl.get_mut();
-        s.write_all(line.as_bytes())?;
-        s.write_all(b"\r\n")?;
+        if self.debug {
+            eprintln!(
+                "FTP > {}",
+                if line.starts_with("PASS ") {
+                    "PASS ****"
+                } else {
+                    line
+                }
+            );
+        }
+        // One write: the camera's FTP server takes a lone CRLF in a second
+        // TCP segment for an empty command and answers it with a 500.
+        let mut buf = Vec::with_capacity(line.len() + 2);
+        buf.extend_from_slice(line.as_bytes());
+        buf.extend_from_slice(b"\r\n");
+        self.ctrl.get_mut().write_all(&buf)?;
         Ok(())
     }
 
@@ -114,6 +137,9 @@ impl Ftp {
                 }
             }
         }
+        if self.debug {
+            eprintln!("FTP < {code} {text}");
+        }
         Ok((code, text))
     }
 
@@ -131,9 +157,13 @@ impl Ftp {
         self.reply()
     }
 
+    /// Sends a command and checks the reply; a refusal names the command.
     fn cmd_expect(&mut self, line: &str, ok: &[u32]) -> Result<(u32, String)> {
         self.send(line)?;
-        self.expect(ok)
+        self.expect(ok).map_err(|e| match e {
+            FtpError::Reply(c, t) => FtpError::Reply(c, format!("{line}: {t}")),
+            e => e,
+        })
     }
 
     /// Opens a passive data connection.
@@ -148,39 +178,76 @@ impl Ftp {
         Ok(s)
     }
 
-    /// Lists a directory (`LIST -aL`, like the vendor SDK).
+    /// Lists a directory. The GA300's server ignores options and paths on
+    /// `LIST` (it answers 501), so the first form is `CWD <dir>` then a plain
+    /// `LIST`; `LIST -aL <dir>` and `LIST <dir>` are kept for other servers.
+    /// The first form that works is remembered.
     pub fn list(&mut self, dir: &str) -> Result<Vec<Entry>> {
+        const STYLES: usize = 3;
+        // One passive connection serves every attempt: asking for a second
+        // PASV while the first is pending gives 503.
         let mut data = self.pasv()?;
-        let target = if dir.is_empty() {
-            String::new()
-        } else {
-            format!(" {dir}")
-        };
-        self.cmd_expect(&format!("LIST -aL{target}"), &[125, 150])?;
-        let mut raw = String::new();
-        data.read_to_string(&mut raw)?;
-        drop(data);
-        self.expect(&[226, 250])?;
-        let base = dir.trim_end_matches('/');
-        Ok(raw
-            .lines()
-            .filter_map(parse_list_line)
-            .filter(|e| e.name != "." && e.name != "..")
-            .map(|mut e| {
-                e.path = format!("{base}/{}", e.name);
-                e
-            })
-            .collect())
+        let mut last_err = None;
+        for step in 0..STYLES {
+            let style = (self.list_style + step) % STYLES;
+            let line = match style {
+                0 => {
+                    if !dir.is_empty() {
+                        match self.cmd_expect(&format!("CWD {dir}"), &[250, 200]) {
+                            Ok(_) => {}
+                            Err(FtpError::Reply(c, t)) if (500..600).contains(&c) => {
+                                last_err = Some(FtpError::Reply(c, t));
+                                continue;
+                            }
+                            Err(e) => return Err(e),
+                        }
+                    }
+                    "LIST".to_string()
+                }
+                1 if dir.is_empty() => "LIST -aL".to_string(),
+                1 => format!("LIST -aL {dir}"),
+                _ if dir.is_empty() => "LIST".to_string(),
+                _ => format!("LIST {dir}"),
+            };
+            match self.cmd_expect(&line, &[125, 150]) {
+                Ok(_) => {
+                    self.list_style = style;
+                    let mut raw = String::new();
+                    data.read_to_string(&mut raw)?;
+                    drop(data);
+                    self.expect(&[226, 250])?;
+                    let base = dir.trim_end_matches('/');
+                    return Ok(raw
+                        .lines()
+                        .filter_map(parse_list_line)
+                        .filter(|e| e.name != "." && e.name != "..")
+                        .map(|mut e| {
+                            e.path = format!("{base}/{}", e.name);
+                            e
+                        })
+                        .collect());
+                }
+                // Only a refused command moves on to the next form.
+                Err(FtpError::Reply(c, t)) if (500..600).contains(&c) => {
+                    last_err = Some(FtpError::Reply(c, t));
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        Err(last_err.unwrap_or_else(|| FtpError::Parse("no way to list".into())))
     }
 
-    /// Lists every file under `dir`, recursively.
+    /// Lists every file under `dir`, recursively (hidden folders are skipped).
     pub fn walk(&mut self, dir: &str) -> Result<Vec<Entry>> {
         let mut out = Vec::new();
         let mut stack = vec![dir.to_string()];
         while let Some(d) = stack.pop() {
             for e in self.list(&d)? {
                 if e.is_dir {
-                    stack.push(e.path.clone());
+                    // Hidden folders such as `.Trash-1000` hold deleted files.
+                    if !e.name.starts_with('.') {
+                        stack.push(e.path.clone());
+                    }
                 } else {
                     out.push(e);
                 }
@@ -188,6 +255,12 @@ impl Ftp {
         }
         out.sort_by(|a, b| a.path.cmp(&b.path));
         Ok(out)
+    }
+
+    /// Deletes a file from the card. Irreversible.
+    pub fn delete(&mut self, path: &str) -> Result<()> {
+        self.cmd_expect(&format!("DELE {path}"), &[250, 200])?;
+        Ok(())
     }
 
     pub fn size(&mut self, path: &str) -> Result<u64> {
@@ -333,6 +406,7 @@ pub fn parse_list_line(line: &str) -> Option<Entry> {
             name: name.to_string(),
             is_dir: perms.starts_with('d'),
             size,
+            date: rest[idx + 1..idx + 4].join(" "),
             path: String::new(),
         });
     }
@@ -343,7 +417,7 @@ pub fn parse_list_line(line: &str) -> Option<Entry> {
     if !date.contains('-') && !date.contains('/') {
         return None;
     }
-    let _time = fields.next()?;
+    let time = fields.next()?;
     let kind = fields.next()?;
     let name = nth_field_rest(line, 3)?;
     let is_dir = kind.eq_ignore_ascii_case("<DIR>");
@@ -352,6 +426,7 @@ pub fn parse_list_line(line: &str) -> Option<Entry> {
         name: name.to_string(),
         is_dir,
         size,
+        date: format!("{date} {time}"),
         path: String::new(),
     })
 }
@@ -415,6 +490,7 @@ mod tests {
             (e.name.as_str(), e.size, e.is_dir),
             ("FILE0001.MP4", 123456789, false)
         );
+        assert_eq!(e.date, "Dec 10 18:05");
         let d = parse_list_line("drwxr-xr-x 1 user group 0 Jan  1  2026 100MEDIA").unwrap();
         assert!(d.is_dir);
         let sp = parse_list_line("-rw-r--r-- 1 0 0 10 Dec 10 18:05 my file.jpg").unwrap();

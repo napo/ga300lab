@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from "react";
-import { errorText, isTauri } from "../api";
+import { useEffect, useState } from "react";
+import { errorText, findCamera, guessHost, isTauri } from "../api";
 import { useI18n } from "../i18n";
 
 interface Props {
@@ -14,6 +14,35 @@ export function ConnectPage({ initialHost, onConnect }: Props) {
   const [sync, setSync] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [searchNote, setSearchNote] = useState<string | null>(null);
+  const [edited, setEdited] = useState(false);
+
+  // Suggest the likely address of the camera's network (sends nothing).
+  useEffect(() => {
+    guessHost(initialHost).then((h) => setHost((cur) => (edited ? cur : h)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const search = async (scan: boolean) => {
+    setSearching(true);
+    setSearchNote(null);
+    setError(null);
+    try {
+      const found = await findCamera(scan);
+      if (found.length > 0) {
+        setHost(found[0]);
+        setEdited(true);
+        setSearchNote(t("connect.found", { address: found.join(", ") }));
+      } else {
+        setSearchNote(t(scan ? "connect.notFoundScan" : "connect.notFound"));
+      }
+    } catch (e) {
+      setSearchNote(errorText(e));
+    } finally {
+      setSearching(false);
+    }
+  };
 
   const go = async (demo: boolean) => {
     setBusy(true);
@@ -42,7 +71,7 @@ export function ConnectPage({ initialHost, onConnect }: Props) {
       >
         <label>
           <span>{t("connect.address")}</span>
-          <input value={host} onChange={(e) => setHost(e.target.value)} inputMode="url" autoComplete="off" />
+          <input value={host} onChange={(e) => { setHost(e.target.value); setEdited(true); }} inputMode="url" autoComplete="off" />
         </label>
         <label className="check">
           <input type="checkbox" checked={sync} onChange={(e) => setSync(e.target.checked)} />
@@ -52,6 +81,19 @@ export function ConnectPage({ initialHost, onConnect }: Props) {
           {busy ? t("connect.connecting") : t("connect.button")}
         </button>
         {error && <p className="error">{error}</p>}
+        {isTauri && (
+          <>
+            <button type="button" className="btn ghost" onClick={() => search(false)} disabled={busy || searching}>
+              {searching ? t("connect.searching") : t("connect.search")}
+            </button>
+            {searchNote && <p className="muted">{searchNote}</p>}
+            {searchNote === t("connect.notFound") && (
+              <button type="button" className="btn small ghost" onClick={() => search(true)} disabled={searching}>
+                {t("connect.scan")}
+              </button>
+            )}
+          </>
+        )}
       </form>
 
       <button className="btn ghost" onClick={() => go(true)} disabled={busy}>

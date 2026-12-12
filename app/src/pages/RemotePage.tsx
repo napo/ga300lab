@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { errorText, MODE, type Backend, type Status } from "../api";
 import { bytes, duration } from "../format";
 import { useI18n } from "../i18n";
+import { LiveView } from "./LivePage";
 
 interface Props {
   backend: Backend;
@@ -12,6 +13,15 @@ interface Props {
   onStart: () => Promise<void>;
   onStop: () => Promise<void>;
   onRefresh: () => Promise<void>;
+}
+
+const PREVIEW_KEY = "ga300lab.showPreview";
+function loadShowPreview(): boolean {
+  try {
+    return localStorage.getItem(PREVIEW_KEY) !== "0";
+  } catch {
+    return true;
+  }
 }
 
 const CONFIRM_MS = 3000;
@@ -24,6 +34,18 @@ export function RemotePage({ backend, status, recordingSince, joinedRecording, o
   const [toast, setToast] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const confirmTimer = useRef<number | undefined>(undefined);
+  // With the picture visible, the record button shrinks so that everything
+  // fits on one screen; hiding the picture also stops the stream.
+  const [showPreview, setShowPreview] = useState(loadShowPreview);
+  const togglePreview = () =>
+    setShowPreview((v) => {
+      try {
+        localStorage.setItem(PREVIEW_KEY, v ? "0" : "1");
+      } catch {
+        /* storage unavailable */
+      }
+      return !v;
+    });
 
   const recording = status?.recording ?? false;
   const photoMode = status?.mode === MODE.PHOTO;
@@ -97,7 +119,8 @@ export function RemotePage({ backend, status, recordingSince, joinedRecording, o
   }
 
   return (
-    <main className="page remote">
+    <main className={`page remote ${showPreview ? "dense" : ""}`}>
+      <div className="remote-top">
       <div className="segmented" role="tablist">
         <button
           className={!photoMode ? "active" : ""}
@@ -114,7 +137,14 @@ export function RemotePage({ backend, status, recordingSince, joinedRecording, o
           {t("remote.photo")}
         </button>
       </div>
+      <button className="btn small ghost" onClick={togglePreview}>
+        {showPreview ? t("remote.hidePreview") : t("remote.showPreview")}
+      </button>
+      </div>
 
+      {showPreview && <LiveView backend={backend} compact />}
+
+      <div className="rec-row">
       <button
         className={`rec-button ${recording ? "recording" : ""} ${photoMode ? "photo" : ""} ${confirmStop ? "confirm" : ""}`}
         onClick={onMain}
@@ -123,13 +153,19 @@ export function RemotePage({ backend, status, recordingSince, joinedRecording, o
       >
         <span className="rec-inner">
           <span className="rec-icon" />
-          {recording && <span className="rec-timer">{duration(elapsed)}</span>}
+          {recording && !showPreview && <span className="rec-timer">{duration(elapsed)}</span>}
         </span>
       </button>
 
-      <h2 className={`state-title ${recording ? "is-recording" : ""}`}>{title}</h2>
-      <p className={`hint ${confirmStop ? "warn" : ""}`}>{hint}</p>
-      {recording && joinedRecording && <p className="muted small">{t("remote.alreadyRecording")}</p>}
+      <div className="rec-text">
+        <h2 className={`state-title ${recording ? "is-recording" : ""}`}>
+          {title}
+          {recording && showPreview && <span className="rec-timer small"> {duration(elapsed)}</span>}
+        </h2>
+        <p className={`hint ${confirmStop ? "warn" : ""}`}>{hint}</p>
+        {recording && joinedRecording && <p className="muted small">{t("remote.alreadyRecording")}</p>}
+      </div>
+      </div>
 
       <div className="stats">
         <div className={`stat ${lowBattery ? "warn" : ""}`}>

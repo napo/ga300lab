@@ -29,12 +29,14 @@ reports are welcome.
 | Feature | Status |
 |---|---|
 | Connection, camera info, all settings | works |
-| Start/stop video recording, recording status | implemented, to be confirmed on the camera |
-| Photo capture | implemented, to be confirmed on the camera |
+| Start/stop video recording, recording status | works on the real camera |
+| Photo capture | works on the real camera |
 | Camera clock sync | implemented |
 | File list, photo download | implemented |
-| Files page in the app: list, download with progress, cancel and resume | implemented, to be confirmed on the camera |
-| File download over FTP, with resume | implemented, to be confirmed on the camera |
+| Files page in the app: table, multiple selection, download (progress, cancel, resume) and delete | works on the real camera |
+| File download over FTP, with resume | works on the real camera (login `anonymous`) |
+| Looking for the camera on the network (`ga300 find`, button in the app) | works on the real camera |
+| Join videos into one MP4 or convert them, in the desktop app (needs ffmpeg) | works with test clips; Android not supported |
 | GPX matching: GPS in photos, a .gpx per video | implemented |
 | Live view in the app (RTSP, H.264), `ga300 live-probe` | works on the real camera (640x360) |
 | GPS recording in the app | implemented |

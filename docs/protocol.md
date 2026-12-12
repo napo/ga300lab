@@ -12,7 +12,7 @@ The camera is an access point; its address is `192.168.1.1`.
 | Port | Service | Use |
 |---|---|---|
 | 15740/tcp | PTP/IP (CIPA DC-X005) | control, settings, events, file list |
-| 21/tcp | FTP | file transfer; the SDK logs in as `wificam` / `wificam` and uses `LIST -aL`, `SIZE`, `MDTM`, `REST`, `RETR` (passive mode) |
+| 21/tcp | FTP | file transfer; login is `anonymous` / `anonymous` (`wificam` is refused with 500; checked on the camera). The SDK uses `LIST -aL`, `SIZE`, `MDTM`, `REST`, `RETR` (passive mode) |
 | 554/tcp | RTSP | live view |
 
 PTP/IP uses two TCP connections: commands/data and events. Standard handshake:
@@ -74,6 +74,25 @@ rtsp://192.168.1.1/H264?W=<width>&H=<height>&FPS=<fps>&BR=<bitrate>
   the UI, which decodes them with WebCodecs (`app/src/live.ts`).
   `ga300 live-probe --play N` saves the raw stream as `live.h264`.
 - Not yet known: behaviour of the stream while the camera is recording.
+
+## What the vendor app does (iSmart DV2 1.2.4)
+
+Read from the app's Java layer (names and constants only; the native engine
+is not readable with the tools used). It is the generic app of iCatch Wi-Fi
+cameras, so it may differ from the one Wolfang ships for the GA300.
+
+- **Preview.** Before streaming it calls `changePreviewMode(mode)` with
+  1 = still, 2 = video, 3 = timelapse still, 4 = timelapse video. It asks the
+  camera for its stream settings (`getCurrentStreamingInfo`,
+  `getSupportedStreamingInfos`, `setStreamingInfo`) instead of hard-coding
+  them, and builds the RTSP URL from the answer. Its fallback is H.264,
+  1280x720, 30 fps, 5 Mbit/s. GA300Lab streams without these two steps and it
+  works (see Live view), but they may matter in other camera modes.
+- **Files.** The SDK has no FTP strings. It lists with
+  `setFileListAttribute(...)` then `listFiles(type, ...)`, and downloads with
+  `openFileTransChannel` / `downloadFile` / `closeFileTransChannel`. This
+  suggests listing and download do not go through the FTP server, or not only.
+  Not confirmed: the way to confirm is a capture of the app's traffic.
 
 ## Properties
 

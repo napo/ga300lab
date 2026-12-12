@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { bytes, duration, exposure, photoSize, valueLabel, videoSize } from "./format";
+import { bytes, duration, exposure, listingDateKey, photoSize, valueLabel, videoSize } from "./format";
 import { DICTIONARIES, translate, type Key, type Params } from "./i18n";
 
 const tIt = (key: Key, params?: Params) => translate("it", key, params);
@@ -39,5 +39,20 @@ describe("format", () => {
 
   test("Italian has every English key", () => {
     expect(Object.keys(DICTIONARIES.it).sort()).toEqual(Object.keys(DICTIONARIES.en).sort());
+  });
+});
+
+describe("listingDateKey", () => {
+  const now = new Date(Date.UTC(2026, 11, 12, 18, 0));
+  test("orders by real date, not by text", () => {
+    const k = (s: string) => listingDateKey(s, now);
+    expect(k("Dec 12 17:36")).toBeGreaterThan(k("Dec 8 09:12"));
+    expect(k("Dec 8 09:12")).toBeGreaterThan(k("Nov 30 23:59"));
+    expect(k("Dec 12 17:40")).toBeGreaterThan(k("Dec 12 17:36"));
+  });
+  test("old files with a year, and a month still ahead means last year", () => {
+    expect(listingDateKey("Jan  1  2025", now)).toBe(Date.UTC(2025, 0, 1));
+    expect(listingDateKey("Dec 30 10:00", now)).toBe(Date.UTC(2025, 11, 30, 10, 0));
+    expect(listingDateKey("nonsense", now)).toBe(0);
   });
 });

@@ -29,12 +29,14 @@ benvenute segnalazioni di prove sulla camera vera.
 | Funzione | Stato |
 |---|---|
 | Connessione, info camera, tutte le impostazioni | funziona |
-| Avvio/stop registrazione video, stato di registrazione | implementato, da confermare sulla camera |
-| Scatto foto | implementato, da confermare sulla camera |
+| Avvio/stop registrazione video, stato di registrazione | funziona sulla camera vera |
+| Scatto foto | funziona sulla camera vera |
 | Sincronizzazione dell'orologio | implementato |
 | Elenco file, download foto | implementato |
-| Pagina File nell'app: elenco, download con avanzamento, annulla e riprendi | implementato, da confermare sulla camera |
-| Download dei file via FTP, con ripresa | implementato, da confermare sulla camera |
+| Pagina File nell'app: tabella, selezione multipla, download (avanzamento, annulla, ripresa) ed eliminazione | funziona sulla camera vera |
+| Download dei file via FTP, con ripresa | funziona sulla camera vera (login `anonymous`) |
+| Ricerca della camera sulla rete (`ga300 find`, pulsante nell'app) | funziona sulla camera vera |
+| Unire i video in un solo MP4 o convertirli, nell'app per computer (serve ffmpeg) | funziona con clip di prova; non su Android |
 | Abbinamento GPX: GPS nelle foto, un .gpx per video | implementato |
 | Vista dal vivo nell'app (RTSP, H.264), `ga300 live-probe` | funziona sulla camera vera (640x360) |
 | Registrazione GPS nell'app | implementato |

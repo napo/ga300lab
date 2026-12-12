@@ -2,7 +2,7 @@
 // Simulated GA300 for trying the app without a camera. Values come from a
 // real GA300 (firmware V3.1.2.1-A).
 
-import type { Backend, FileProgress, RemoteFile, Setting, SettingValue, Status } from "./api";
+import type { Backend, DeleteResult, FileProgress, MergeDone, RemoteFile, Setting, SettingValue, Status } from "./api";
 import { MODE } from "./api";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -62,16 +62,43 @@ export function createDemoCamera(): Backend {
   }, 1000);
 
   const files: RemoteFile[] = [
-    { name: "VID_0004.MP4", path: "/DCIM/100MEDIA/VID_0004.MP4", size: 812_000_000, kind: "video" },
-    { name: "IMG_0003.JPG", path: "/DCIM/100MEDIA/IMG_0003.JPG", size: 6_100_000, kind: "photo" },
-    { name: "VID_0002.MP4", path: "/DCIM/100MEDIA/VID_0002.MP4", size: 2_400_000_000, kind: "video" },
-    { name: "IMG_0001.JPG", path: "/DCIM/100MEDIA/IMG_0001.JPG", size: 5_900_000, kind: "photo" },
+    { name: "VID_0004.MP4", path: "/VIDEO/VID_0004.MP4", size: 812_000_000, date: "Dec 12 17:40", kind: "video" },
+    { name: "IMG_0003.JPG", path: "/JPG/IMG_0003.JPG", size: 6_100_000, date: "Dec 12 17:36", kind: "photo" },
+    { name: "VID_0002.MP4", path: "/VIDEO/VID_0002.MP4", size: 2_400_000_000, date: "Dec 8 09:12", kind: "video" },
+    { name: "IMG_0001.JPG", path: "/JPG/IMG_0001.JPG", size: 5_900_000, date: "Dec 5 21:19", kind: "photo" },
   ];
   let onProgress: ((p: FileProgress) => void) | null = null;
   let cancelled = false;
 
   return {
     demo: true,
+    async ffmpegStatus() {
+      return { available: false, version: null };
+    },
+    async localVideos() {
+      return [];
+    },
+    async mergeStart() {
+      throw new Error("Joining videos needs the desktop app with ffmpeg.");
+    },
+    async mergeCancel() {},
+    async onMergeProgress() {
+      return () => {};
+    },
+    async onMergeDone(_cb: (d: MergeDone) => void) {
+      return () => {};
+    },
+    async localFiles() {
+      return [];
+    },
+    async filesDelete(paths): Promise<DeleteResult[]> {
+      await wait(400);
+      for (const p of paths) {
+        const i = files.findIndex((f) => f.path === p);
+        if (i >= 0) files.splice(i, 1);
+      }
+      return paths.map((path) => ({ path, error: null }));
+    },
     async filesList() {
       await wait(300);
       return files;

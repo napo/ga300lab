@@ -59,6 +59,7 @@ pub struct Texts {
     pub mode: &'static str,
     pub mode_names: [(u16, &'static str); 9],
     pub capture_sent: &'static str,
+    pub recording_in_progress: &'static str,
     pub listening: &'static str,
     pub objects: &'static str,
     pub folder: &'static str,
@@ -134,9 +135,10 @@ usage: ga300 [--host IP] [--lang en|it] [--force] <command> [args]
   raw <opcode> [param...]    send any operation and show the reply
   files                      list the files on the card (FTP)
   fetch [videos|photos|NAME...] [--out DIR]
+                             download files over FTP (resumes interrupted downloads)
+  find [--scan]              look for the camera on the network (no camera connection needed)
   live-probe [--size WxH] [--url URL] [--play SECONDS] [--out DIR]
                              live view test: without --play it only reads the stream description
-                             download files over FTP (resumes interrupted downloads)
   geotag <track.gpx> <files or folders> [--out DIR] [--tz +01:00] [--shift S] [--max-gap S] [--dry-run]
                              match photos and videos to a GPX track: photos get GPS
                              in EXIF, videos a .gpx of the recording (no camera needed)
@@ -157,6 +159,7 @@ Default host: 192.168.1.1 (or the GA300_HOST environment variable).",
         (17, "video (RECORDING)"),
     ],
     capture_sent: "capture sent; waiting for events (ObjectAdded / CaptureComplete)...",
+    recording_in_progress: "recording in progress: stop it before taking a photo",
     listening: "listening for events for {0}s: try the camera and remote buttons",
     objects: "{0} objects",
     folder: "[folder]",
@@ -222,9 +225,10 @@ uso: ga300 [--host IP] [--lang en|it] [--force] <comando> [argomenti]
   raw <opcode> [param...]    invia un'operazione qualsiasi e mostra la risposta
   files                      elenca i file sulla scheda (FTP)
   fetch [videos|photos|NOME...] [--out DIR]
+                             scarica i file via FTP (riprende i download interrotti)
+  find [--scan]              cerca la camera sulla rete (non serve essere connessi alla camera)
   live-probe [--size WxH] [--url URL] [--play SECONDI] [--out DIR]
                              prova del live view: senza --play legge solo la descrizione del flusso
-                             scarica i file via FTP (riprende i download interrotti)
   geotag <traccia.gpx> <file o cartelle> [--out DIR] [--tz +01:00] [--shift S] [--max-gap S] [--dry-run]
                              abbina foto e video a una traccia GPX: GPS nell'EXIF delle
                              foto, un .gpx della registrazione per i video (senza camera)
@@ -245,6 +249,7 @@ Host di default: 192.168.1.1 (o la variabile d'ambiente GA300_HOST).",
         (17, "video (IN REGISTRAZIONE)"),
     ],
     capture_sent: "scatto inviato; attendo gli eventi (ObjectAdded / CaptureComplete)...",
+    recording_in_progress: "registrazione in corso: fermala prima di scattare una foto",
     listening: "ascolto gli eventi per {0}s: prova i tasti della camera e del telecomando",
     objects: "{0} oggetti",
     folder: "[cartella]",

@@ -319,3 +319,45 @@ a { color: var(--blue-2); }
 .file-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); margin-top: 0.4rem; overflow: hidden; }
 .file-bar > div { height: 100%; background: linear-gradient(90deg, var(--blue-2), var(--blue)); }
 .file-note { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); word-break: break-all; }
+
+/* Remote with the picture visible: one screen, no scrolling */
+.remote-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: 100%; margin-bottom: 1.2rem; }
+.remote-top .segmented { margin-bottom: 0; }
+.rec-row { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.remote.dense { padding: 0.6rem 1rem 0.6rem; }
+.remote.dense .remote-top { margin-bottom: 0.6rem; }
+.remote.dense .segmented button { padding: 0.35rem 1.1rem; }
+.remote.dense .rec-row { flex-direction: row; gap: 1rem; margin-top: 0.7rem; }
+.remote.dense .rec-button { width: 76px; flex: none; border-width: 4px; }
+.remote.dense .rec-icon { min-width: 28px; }
+.remote.dense .rec-button.recording .rec-icon { min-width: 24px; }
+.remote.dense .rec-text { text-align: left; min-width: 0; }
+.remote.dense .state-title { margin: 0; font-size: 1.15rem; }
+.remote.dense .hint { margin: 0.15rem 0 0; font-size: 0.9rem; }
+.rec-timer.small { font-size: 1rem; margin-left: 0.4rem; }
+.remote.dense .stats { gap: 0.5rem; margin-top: 0.7rem; }
+.remote.dense .stat { padding: 0.4rem 0.6rem; }
+.remote.dense .meter { display: none; }
+.remote.dense .warn-line { margin: 0.2rem 0; font-size: 0.9rem; }
+
+.live-box.compact { max-height: 38vh; width: min(100%, calc(38vh * 16 / 9)); margin: 0 auto; }
+.live-box.compact .live-hint { padding: 0; }
+.live-stop { position: absolute; right: 8px; bottom: 8px; width: 36px; height: 36px; border-radius: 50%; border: none; background: rgba(0,0,0,0.6); color: #fff; font-size: 1rem; cursor: pointer; }
+.live-error { position: absolute; left: 0; right: 0; bottom: 0; padding: 0.3rem 0.6rem; background: rgba(0,0,0,0.7); color: #ff8a80; font-size: 0.8rem; }
+
+/* File table */
+.file-table-card { padding: 0.2rem 0.4rem; overflow-x: auto; }
+.file-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.file-table th { text-align: left; color: var(--muted); font-weight: 600; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 0.5rem 0.4rem; cursor: pointer; white-space: nowrap; user-select: none; }
+.file-table td { padding: 0.55rem 0.4rem; border-top: 1px solid rgba(255,255,255,0.08); vertical-align: top; }
+.file-table tr.selected td { background: rgba(0, 150, 255, 0.12); }
+.file-table tbody tr { cursor: pointer; }
+.file-table .c-check { width: 1.6rem; cursor: default; }
+.file-table .c-num { text-align: right; white-space: nowrap; }
+.file-table .c-date { white-space: nowrap; color: var(--muted); }
+.file-table .c-name { word-break: break-all; }
+.file-table .file-note { display: block; margin: 0.15rem 0 0; font-size: 0.75rem; }
+@media (max-width: 480px) { .file-table .c-date, .file-table .c-kind { display: none; } }
+.file-actions { position: sticky; bottom: 0; display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0.8rem; margin: 0.8rem 0; background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; flex-wrap: wrap; }
+.file-selected { flex: 1; font-weight: 600; min-width: 8rem; }
+.btn.danger { background: #c0392b; border-color: #c0392b; color: #fff; }

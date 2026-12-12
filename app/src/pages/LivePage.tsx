@@ -6,11 +6,14 @@ import { createPlayer, liveSupported, type LivePlayer } from "../live";
 
 interface Props {
   backend: Backend;
+  /** Preview inside another page: no size choice, no help text. */
+  compact?: boolean;
 }
 
 const SIZES = ["640x360", "1280x720"] as const;
 
-export function LivePage({ backend }: Props) {
+/** The camera's picture with a Start/Stop button. Stops when it is unmounted. */
+export function LiveView({ backend, compact }: Props) {
   const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<LivePlayer | null>(null);
@@ -69,23 +72,34 @@ export function LivePage({ backend }: Props) {
 
   if (!liveSupported) {
     return (
-      <main className="page">
-        <h1>{t("live.title")}</h1>
-        <div className="card">
-          <p className="error">{t("live.unsupported")}</p>
-        </div>
-      </main>
+      <div className="card">
+        <p className="error">{t("live.unsupported")}</p>
+      </div>
     );
   }
 
   return (
-    <main className="page">
-      <h1>{t("live.title")}</h1>
-      <div className="live-box">
+    <>
+      <div className={`live-box ${compact ? "compact" : ""}`}>
         <canvas ref={canvas} width={640} height={360} className="live-canvas" />
-        {!running && <div className="live-hint">{starting ? t("live.starting") : t("live.idle")}</div>}
+        {!running && !compact && <div className="live-hint">{starting ? t("live.starting") : t("live.idle")}</div>}
+        {compact && !running && (
+          <div className="live-hint">
+            <button className="btn primary" onClick={start} disabled={starting}>
+              {starting ? t("live.starting") : `▶ ${t("live.start")}`}
+            </button>
+          </div>
+        )}
+        {compact && running && (
+          <button className="live-stop" onClick={stop} aria-label={t("live.stop")}>
+            ■
+          </button>
+        )}
+        {compact && error && <div className="live-error">{error}</div>}
       </div>
+      {!compact && (
       <div className="card">
+        {!compact && (
         <label className="setting">
           <span className="setting-name">{t("live.size")}</span>
           <select value={size} onChange={(e) => setSize(e.target.value as (typeof SIZES)[number])} disabled={running || starting}>
@@ -96,12 +110,24 @@ export function LivePage({ backend }: Props) {
             ))}
           </select>
         </label>
+        )}
         <button className="btn primary wide" onClick={running ? stop : start} disabled={starting}>
           {running ? t("live.stop") : t("live.start")}
         </button>
         {error && <p className="error">{error}</p>}
         <p className="muted">{t("live.help")}</p>
       </div>
+      )}
+    </>
+  );
+}
+
+export function LivePage({ backend }: Props) {
+  const { t } = useI18n();
+  return (
+    <main className="page">
+      <h1>{t("live.title")}</h1>
+      <LiveView backend={backend} />
     </main>
   );
 }

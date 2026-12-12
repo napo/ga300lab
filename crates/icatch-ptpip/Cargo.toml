@@ -10,3 +10,4 @@ authors.workspace = true
 
 [dependencies]
 chrono.workspace = true
+if-addrs = "0.16.0"

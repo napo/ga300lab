@@ -74,6 +74,9 @@ fn run(mut args: Vec<String>, t: &'static Texts) -> Res<()> {
     if cmd == "geotag" {
         return geotag(rest, t);
     }
+    if cmd == "find" {
+        return find_camera(rest);
+    }
 
     let (mut cam, ev) = Camera::connect(&host, "GA300Lab")?;
     eprintln!(
@@ -184,6 +187,18 @@ fn run(mut args: Vec<String>, t: &'static Texts) -> Res<()> {
             std::thread::sleep(Duration::from_secs(2));
         }
         "capture" => {
+            // Same steps as the app, in one session: refuse while recording,
+            // switch to photo mode if needed and give the camera a moment.
+            // A mode change in one session and the capture in the next one
+            // froze the camera.
+            let m = cam.camera_mode()?;
+            if m == mode::VIDEO_ON {
+                return Err(t.recording_in_progress.into());
+            }
+            if m != mode::CAMERA {
+                cam.set_camera_mode(mode::CAMERA)?;
+                std::thread::sleep(Duration::from_millis(500));
+            }
             cam.capture()?;
             println!("{}", t.capture_sent);
             std::thread::sleep(Duration::from_secs(4));
@@ -603,4 +618,31 @@ fn live_probe(host: &str, rest: &[String], t: &Texts) -> Res<()> {
         frames as f64 / secs
     );
     result
+}
+
+/// Looks for the camera on the networks this computer is connected to.
+fn find_camera(rest: &[String]) -> Res<()> {
+    use icatch_ptpip::discover;
+    let local = discover::local_addresses();
+    if local.is_empty() {
+        return Err("not connected to any private network (is the Wi-Fi on?)".into());
+    }
+    let list: Vec<String> = local.iter().map(|a| a.to_string()).collect();
+    eprintln!("this computer: {}", list.join(", "));
+    let scan = rest.iter().any(|a| a == "--scan");
+    let found = discover::find(scan, Duration::from_millis(600));
+    if found.is_empty() {
+        println!(
+            "no camera found{}",
+            if scan {
+                ""
+            } else {
+                " (try `ga300 find --scan` to look at the whole network)"
+            }
+        );
+    }
+    for ip in found {
+        println!("{ip}");
+    }
+    Ok(())
 }

@@ -111,3 +111,24 @@ export function valueLabel(t: T, code: number, value: SettingValue): string {
       return String(value);
   }
 }
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+/**
+ * Sort key for the date text of the camera's FTP listing: "Dec 12 17:36"
+ * (recent files, no year) or "Jan  1  2026" (older, no time). Without a year
+ * the current one is assumed, or the previous one if that would be in the
+ * future.
+ */
+export function listingDateKey(text: string, now = new Date()): number {
+  const m = /^(\w{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2})$/.exec(text.trim());
+  const o = /^(\w{3})\s+(\d{1,2})\s+(\d{4})$/.exec(text.trim());
+  const month = MONTHS.indexOf((m?.[1] ?? o?.[1] ?? "").toLowerCase());
+  if (month < 0) return 0;
+  const day = Number(m?.[2] ?? o?.[2]);
+  if (o) return Date.UTC(Number(o[3]), month, day);
+  let year = now.getFullYear();
+  const t = Date.UTC(year, month, day, Number(m![3]), Number(m![4]));
+  if (t > now.getTime() + 24 * 3600 * 1000) year -= 1;
+  return Date.UTC(year, month, day, Number(m![3]), Number(m![4]));
+}

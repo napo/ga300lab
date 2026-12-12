@@ -10,12 +10,15 @@ fn content() -> Vec<u8> {
     (0..300_000u32).map(|i| (i % 251) as u8).collect()
 }
 
-fn serve(mut ctrl: TcpStream) {
+/// `strict`: like a server that rejects `LIST -aL` ("500 Syntax error").
+fn serve(mut ctrl: TcpStream, strict: bool) {
     let mut rd = BufReader::new(ctrl.try_clone().unwrap());
     let say = |c: &mut TcpStream, s: &str| c.write_all(format!("{s}\r\n").as_bytes()).unwrap();
     say(&mut ctrl, "220 iCatch FTP");
     let mut data_listener: Option<TcpListener> = None;
     let mut rest = 0usize;
+    let mut cwd = String::from("/");
+    let mut deleted: Vec<String> = Vec::new();
     let mut logged = false;
     loop {
         let mut line = String::new();
@@ -27,14 +30,14 @@ fn serve(mut ctrl: TcpStream) {
         match cmd {
             "USER" => say(
                 &mut ctrl,
-                if arg == "wificam" {
+                if arg == "anonymous" {
                     "331 password"
                 } else {
                     "530 no"
                 },
             ),
             "PASS" => {
-                logged = arg == "wificam";
+                logged = arg == "anonymous";
                 say(
                     &mut ctrl,
                     if logged {
@@ -61,14 +64,24 @@ fn serve(mut ctrl: TcpStream) {
                 );
             }
             "LIST" => {
+                // The real camera answers 501 to LIST with options or a path.
+                if strict && !arg.is_empty() {
+                    say(&mut ctrl, "501 Syntax error in parameters or arguments.");
+                    continue;
+                }
                 let (mut d, _) = data_listener.take().unwrap().accept().unwrap();
                 say(&mut ctrl, "150 here");
-                let body = match arg {
-                    "-aL /" => {
+                let path = if arg.is_empty() {
+                    cwd.as_str()
+                } else {
+                    arg.trim_start_matches("-aL ")
+                };
+                let body = match path {
+                    "/" => {
                         "drwxr-xr-x 1 0 0 0 Dec 10 18:05 .\r\ndrwxr-xr-x 1 0 0 0 Dec 10 18:05 DCIM\r\n"
                     }
-                    "-aL /DCIM" => "drwxr-xr-x 1 0 0 0 Dec 10 18:05 100MEDIA\r\n",
-                    "-aL /DCIM/100MEDIA" => {
+                    "/DCIM" => "drwxr-xr-x 1 0 0 0 Dec 10 18:05 100MEDIA\r\n",
+                    "/DCIM/100MEDIA" => {
                         "-rw-r--r-- 1 0 0 300000 Dec 10 18:05 FILE0001.MP4\r\n-rw-r--r-- 1 0 0 12 Dec 10 18:06 FILE0002.JPG\r\n"
                     }
                     _ => "",
@@ -76,6 +89,18 @@ fn serve(mut ctrl: TcpStream) {
                 d.write_all(body.as_bytes()).unwrap();
                 drop(d);
                 say(&mut ctrl, "226 done");
+            }
+            "CWD" => {
+                cwd = arg.to_string();
+                say(&mut ctrl, "250 Requested file action okay, completed.");
+            }
+            "DELE" => {
+                if arg.ends_with("FILE0002.JPG") {
+                    deleted.push(arg.to_string());
+                    say(&mut ctrl, "250 Requested file action okay, completed.");
+                } else {
+                    say(&mut ctrl, "550 No such file.");
+                }
             }
             "SIZE" => say(&mut ctrl, "213 300000"),
             "REST" => {
@@ -100,12 +125,16 @@ fn serve(mut ctrl: TcpStream) {
 }
 
 fn spawn_server() -> u16 {
+    spawn(false)
+}
+
+fn spawn(strict: bool) -> u16 {
     let l = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
     thread::spawn(move || {
         for s in l.incoming() {
             let s = s.unwrap();
-            thread::spawn(move || serve(s));
+            thread::spawn(move || serve(s, strict));
         }
     });
     port
@@ -114,7 +143,7 @@ fn spawn_server() -> u16 {
 #[test]
 fn walk_and_resume_download() {
     let port = spawn_server();
-    let mut ftp = Ftp::connect_with("127.0.0.1", port, "wificam", "wificam").unwrap();
+    let mut ftp = Ftp::connect_with("127.0.0.1", port, "anonymous", "anonymous").unwrap();
 
     let files = ftp.walk("/").unwrap();
     let names: Vec<&str> = files.iter().map(|e| e.path.as_str()).collect();
@@ -155,7 +184,7 @@ fn walk_and_resume_download() {
 #[test]
 fn wrong_password_is_refused() {
     let port = spawn_server();
-    assert!(Ftp::connect_with("127.0.0.1", port, "wificam", "nope").is_err());
+    assert!(Ftp::connect_with("127.0.0.1", port, "anonymous", "nope").is_err());
 }
 
 #[test]
@@ -166,7 +195,7 @@ fn cancelled_download_keeps_the_partial_file_and_resumes() {
     let dest = dir.join("FILE0001.MP4");
     let path = "/DCIM/100MEDIA/FILE0001.MP4";
 
-    let mut ftp = Ftp::connect_with("127.0.0.1", port, "wificam", "wificam").unwrap();
+    let mut ftp = Ftp::connect_with("127.0.0.1", port, "anonymous", "anonymous").unwrap();
     let err = ftp.download_with(path, &dest, |_, _| false).unwrap_err();
     assert!(
         matches!(&err, icatch_ptpip::ftp::FtpError::Io(e) if e.kind() == std::io::ErrorKind::Interrupted),
@@ -177,8 +206,41 @@ fn cancelled_download_keeps_the_partial_file_and_resumes() {
     drop(ftp);
 
     // A new connection resumes from the partial file.
-    let mut ftp = Ftp::connect_with("127.0.0.1", port, "wificam", "wificam").unwrap();
+    let mut ftp = Ftp::connect_with("127.0.0.1", port, "anonymous", "anonymous").unwrap();
     assert_eq!(ftp.download(path, &dest, |_, _| {}).unwrap(), 300_000);
     assert_eq!(std::fs::read(&dest).unwrap(), content());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn listing_falls_back_when_the_camera_refuses_list_options() {
+    let port = spawn(true);
+    let mut ftp = Ftp::connect_with("127.0.0.1", port, "anonymous", "anonymous").unwrap();
+    let names: Vec<String> = ftp.walk("/").unwrap().into_iter().map(|e| e.path).collect();
+    assert_eq!(
+        names,
+        ["/DCIM/100MEDIA/FILE0001.MP4", "/DCIM/100MEDIA/FILE0002.JPG"]
+    );
+}
+
+#[test]
+fn a_refusal_names_the_command() {
+    let port = spawn(false);
+    let msg = Ftp::connect_with("127.0.0.1", port, "anonymous", "bad")
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(msg.contains("PASS"), "{msg}");
+}
+
+#[test]
+fn delete_removes_a_file_and_refusal_is_an_error() {
+    let port = spawn_server();
+    let mut ftp = Ftp::connect_with("127.0.0.1", port, "anonymous", "anonymous").unwrap();
+    ftp.delete("/DCIM/100MEDIA/FILE0002.JPG").unwrap();
+    let e = ftp
+        .delete("/DCIM/100MEDIA/NOPE.JPG")
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("DELE") && e.contains("550"), "{e}");
 }

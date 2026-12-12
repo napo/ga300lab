@@ -32,7 +32,34 @@ export interface RemoteFile {
   name: string;
   path: string;
   size: number;
+  /** Date as the camera prints it, e.g. "Dec 12 17:36". */
+  date: string;
   kind: "video" | "photo";
+}
+
+export interface LocalVideo {
+  name: string;
+  size: number;
+}
+
+export interface FfmpegStatus {
+  available: boolean;
+  version: string | null;
+}
+
+export interface MergeDone {
+  path: string | null;
+  error: string | null;
+}
+
+export interface LocalFile {
+  name: string;
+  size: number;
+}
+
+export interface DeleteResult {
+  path: string;
+  error: string | null;
 }
 
 export interface FileProgress {
@@ -60,10 +87,22 @@ export interface Backend {
   setSetting(code: number, value: SettingValue): Promise<SettingValue>;
   /** Photos and videos on the card, newest first. */
   filesList(): Promise<RemoteFile[]>;
+  /** Files already downloaded (name and size), to mark them in the table. */
+  localFiles(): Promise<LocalFile[]>;
+  /** Deletes files from the card, one by one. Irreversible. */
+  filesDelete(paths: string[]): Promise<DeleteResult[]>;
   /** Downloads one file; resolves with the saved path. */
   fileDownload(path: string): Promise<string>;
   fileCancel(): Promise<void>;
   onFileProgress(cb: (p: FileProgress) => void): Promise<() => void>;
+  ffmpegStatus(): Promise<FfmpegStatus>;
+  /** Videos already downloaded from the camera. */
+  localVideos(): Promise<LocalVideo[]>;
+  /** Joins the videos `names`, in order, converting as `preset` says. */
+  mergeStart(names: string[], preset: string, output: string): Promise<void>;
+  mergeCancel(): Promise<void>;
+  onMergeProgress(cb: (fraction: number | null) => void): Promise<() => void>;
+  onMergeDone(cb: (d: MergeDone) => void): Promise<() => void>;
   /** Starts the live view; `onFrame` gets each message (see src-tauri/src/live.rs). */
   liveStart(width: number, height: number, onFrame: (m: ArrayBuffer) => void): Promise<void>;
   liveStop(): Promise<void>;
@@ -95,11 +134,25 @@ function tauriBackend(): Backend {
     settings: () => call("settings"),
     setSetting: (code, value) => call("set_setting", { code, value }),
     filesList: () => call("files_list"),
+    localFiles: () => call("local_files"),
+    filesDelete: (paths) => call("files_delete", { paths }),
     fileDownload: (path) => call("file_download", { path }),
     fileCancel: () => call("file_cancel"),
     async onFileProgress(cb) {
       const { listen } = await event;
       return listen<FileProgress>("file-progress", (e) => cb(e.payload));
+    },
+    ffmpegStatus: () => call("ffmpeg_status"),
+    localVideos: () => call("local_videos"),
+    mergeStart: (names, preset, output) => call("merge_start", { names, preset, output }),
+    mergeCancel: () => call("merge_cancel"),
+    async onMergeProgress(cb) {
+      const { listen } = await event;
+      return listen<{ fraction: number | null }>("merge-progress", (e) => cb(e.payload.fraction));
+    },
+    async onMergeDone(cb) {
+      const { listen } = await event;
+      return listen<MergeDone>("merge-done", (e) => cb(e.payload));
     },
     async liveStart(width, height, onFrame) {
       const { Channel } = await core;
@@ -122,6 +175,21 @@ function tauriBackend(): Backend {
       };
     },
   };
+}
+
+/** Address to suggest for the camera (sends nothing). */
+export async function guessHost(fallback: string): Promise<string> {
+  if (!isTauri) return fallback;
+  try {
+    return await (await import("@tauri-apps/api/core")).invoke<string>("guess_host");
+  } catch {
+    return fallback;
+  }
+}
+
+/** Addresses on the local network where the camera answers. */
+export async function findCamera(scan: boolean): Promise<string[]> {
+  return (await import("@tauri-apps/api/core")).invoke<string[]>("find_camera", { scan });
 }
 
 export function getBackend(demo: boolean): Backend {
