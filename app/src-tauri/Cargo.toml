@@ -6,7 +6,7 @@ authors = ["Maurizio Napolitano"]
 repository = "https://github.com/napo/GA300Lab"
 license = "AGPL-3.0-or-later"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.90"
 
 # Own workspace: this crate needs GUI system libraries (see the root Cargo.toml).
 [workspace]
