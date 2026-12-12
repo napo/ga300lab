@@ -46,7 +46,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDI1NUNGNEM5RUE5QUI4NjkKUldScHVKcnF5ZlJjSmFFMGU2ZmJUZ2t3eW5xaHl2QmJVSlhRWXpPclB6NlEyVzBWeWowc0I0TXEK",
       "endpoints": [
         "https://github.com/napo/ga300lab/releases/latest/download/latest.json"
       ],
