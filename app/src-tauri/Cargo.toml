@@ -25,6 +25,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 icatch-ptpip = { path = "../../crates/icatch-ptpip" }
+ga300-geo = { path = "../../crates/ga300-geo" }
+tauri-plugin-geolocation = "2"
 
 [profile.dev]
 debug = "line-tables-only"

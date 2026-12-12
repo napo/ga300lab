@@ -1,13 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useI18n } from "./i18n";
 import { AboutPage } from "./pages/AboutPage";
 import { ConnectPage } from "./pages/ConnectPage";
+import { GpsPage } from "./pages/GpsPage";
 import { RemotePage } from "./pages/RemotePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { useCamera } from "./useCamera";
+import { useTrack } from "./useTrack";
 
-type Tab = "remote" | "settings" | "about";
+const WITH_REC_KEY = "ga300lab.gpsWithRec";
+
+function loadWithRec(): boolean {
+  try {
+    return localStorage.getItem(WITH_REC_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+type Tab = "remote" | "gps" | "settings" | "about";
 
 export function App() {
   const { t } = useI18n();
@@ -16,6 +28,22 @@ export function App() {
   const [tab, setTab] = useState<Tab>("remote");
   const [reconnecting, setReconnecting] = useState(false);
   const recording = status?.recording ?? false;
+  const track = useTrack();
+  const [withRec, setWithRec] = useState(loadWithRec);
+
+  const changeWithRec = (v: boolean) => {
+    setWithRec(v);
+    try {
+      localStorage.setItem(WITH_REC_KEY, v ? "1" : "0");
+    } catch {
+      /* storage unavailable */
+    }
+  };
+
+  const startRecording = useCallback(async () => {
+    await cam.startRecording();
+    if (withRec && !track.state.recording) await track.start();
+  }, [cam, withRec, track]);
 
   const reconnect = async () => {
     setReconnecting(true);
@@ -45,7 +73,18 @@ export function App() {
       </header>
 
       <div className="content">
-        {!backend ? (
+        {tab === "gps" ? (
+          <GpsPage
+            track={track.state}
+            onStart={track.start}
+            onStop={track.stop}
+            list={track.list}
+            withRec={withRec}
+            onWithRec={changeWithRec}
+          />
+        ) : tab === "about" ? (
+          <AboutPage info={info} />
+        ) : !backend ? (
           <ConnectPage initialHost={cam.state.lastHost} onConnect={cam.connect} />
         ) : tab === "remote" ? (
           <RemotePage
@@ -53,27 +92,24 @@ export function App() {
             status={status}
             recordingSince={cam.state.recordingSince}
             joinedRecording={cam.state.joinedRecording}
-            onStart={cam.startRecording}
+            onStart={startRecording}
             onStop={cam.stopRecording}
             onRefresh={cam.refresh}
           />
-        ) : tab === "settings" ? (
-          <SettingsPage backend={backend} recording={recording} />
         ) : (
-          <AboutPage info={info} />
+          <SettingsPage backend={backend} recording={recording} />
         )}
       </div>
 
-      {backend && (
-        <nav className="bottomnav">
-          {(["remote", "settings", "about"] as Tab[]).map((k) => (
-            <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
-              <NavIcon tab={k} />
-              <span>{t(`nav.${k}`)}</span>
-            </button>
-          ))}
-        </nav>
-      )}
+      <nav className="bottomnav">
+        {(["remote", "gps", "settings", "about"] as Tab[]).map((k) => (
+          <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
+            <NavIcon tab={k} />
+            <span>{t(`nav.${k}`)}</span>
+            {k === "gps" && track.state.recording && <span className="nav-badge" />}
+          </button>
+        ))}
+      </nav>
 
       {alert && (
         <div className="alert-overlay" role="alertdialog">
@@ -104,6 +140,13 @@ function NavIcon({ tab }: { tab: Tab }) {
       <svg {...common}>
         <circle cx="12" cy="12" r="9" />
         <circle cx="12" cy="12" r="4" fill="currentColor" />
+      </svg>
+    );
+  if (tab === "gps")
+    return (
+      <svg {...common} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z" />
+        <circle cx="12" cy="9.5" r="2.5" />
       </svg>
     );
   if (tab === "settings")
