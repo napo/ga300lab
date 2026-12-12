@@ -46,6 +46,14 @@ jobs:
         run: npx tauri android init --ci
       - name: Build
         run: npx tauri android build --debug --apk --target aarch64
+      - name: Check the APK (package, permissions, native code)
+        run: |
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -1)
+          "$aapt" dump badging "$apk" | grep -E "^package:|^native-code:|uses-permission:"
+          "$aapt" dump permissions "$apk" | grep -q ACCESS_FINE_LOCATION
+          unzip -l "$apk" | grep -q "lib/arm64-v8a/.*\.so"
+          ls -la "$apk"
       - uses: actions/upload-artifact@v4
         with:
           name: ga300lab-debug-apk
