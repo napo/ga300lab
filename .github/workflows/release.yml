@@ -10,8 +10,6 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    # TEMPORARY: test the builds from this branch (removed before merging)
-    branches: [feat/release-updates]
   workflow_dispatch:
 
 permissions:

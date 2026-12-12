@@ -26,6 +26,8 @@ let copied = 0;
 for (const path of walk(bundle)) {
   const name = basename(path);
   let destination = null;
+  // Build tools that Tauri downloads next to the bundles are not packages.
+  if (/^linuxdeploy/i.test(name)) continue;
   if (/(\.exe|\.msi|\.dmg|\.deb|\.rpm|\.AppImage)(\.sig)?$/.test(name)) destination = name.replace(/ /g, '.');
   else if (/\.app\.tar\.gz(\.sig)?$/.test(name)) destination = `GA300Lab_${version}_${arch}.app.tar.gz${name.endsWith('.sig') ? '.sig' : ''}`;
   if (!destination) continue;
