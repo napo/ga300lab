@@ -157,3 +157,28 @@ fn wrong_password_is_refused() {
     let port = spawn_server();
     assert!(Ftp::connect_with("127.0.0.1", port, "wificam", "nope").is_err());
 }
+
+#[test]
+fn cancelled_download_keeps_the_partial_file_and_resumes() {
+    let port = spawn_server();
+    let dir = std::env::temp_dir().join(format!("ga300-ftp-cancel-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let dest = dir.join("FILE0001.MP4");
+    let path = "/DCIM/100MEDIA/FILE0001.MP4";
+
+    let mut ftp = Ftp::connect_with("127.0.0.1", port, "wificam", "wificam").unwrap();
+    let err = ftp.download_with(path, &dest, |_, _| false).unwrap_err();
+    assert!(
+        matches!(&err, icatch_ptpip::ftp::FtpError::Io(e) if e.kind() == std::io::ErrorKind::Interrupted),
+        "{err}"
+    );
+    let partial = std::fs::metadata(&dest).unwrap().len();
+    assert!(partial > 0 && partial < 300_000, "partial = {partial}");
+    drop(ftp);
+
+    // A new connection resumes from the partial file.
+    let mut ftp = Ftp::connect_with("127.0.0.1", port, "wificam", "wificam").unwrap();
+    assert_eq!(ftp.download(path, &dest, |_, _| {}).unwrap(), 300_000);
+    assert_eq!(std::fs::read(&dest).unwrap(), content());
+    let _ = std::fs::remove_dir_all(&dir);
+}

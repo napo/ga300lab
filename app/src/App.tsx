@@ -3,6 +3,7 @@ import { useCallback, useState } from "react";
 import { useI18n } from "./i18n";
 import { AboutPage } from "./pages/AboutPage";
 import { ConnectPage } from "./pages/ConnectPage";
+import { FilesPage } from "./pages/FilesPage";
 import { GpsPage } from "./pages/GpsPage";
 import { LivePage } from "./pages/LivePage";
 import { RemotePage } from "./pages/RemotePage";
@@ -21,7 +22,7 @@ function loadWithRec(): boolean {
   }
 }
 
-type Tab = "remote" | "live" | "gps" | "settings" | "about";
+type Tab = "remote" | "live" | "files" | "gps" | "settings" | "about";
 
 export function App() {
   const { t } = useI18n();
@@ -89,6 +90,8 @@ export function App() {
           <AboutPage info={info} />
         ) : !backend ? (
           <ConnectPage initialHost={cam.state.lastHost} onConnect={cam.connect} />
+        ) : tab === "files" ? (
+          <FilesPage backend={backend} recording={recording} />
         ) : tab === "live" ? (
           <LivePage backend={backend} />
         ) : tab === "remote" ? (
@@ -107,7 +110,7 @@ export function App() {
       </div>
 
       <nav className="bottomnav">
-        {(["remote", "live", "gps", "settings", "about"] as Tab[]).map((k) => (
+        {(["remote", "live", "files", "gps", "settings", "about"] as Tab[]).map((k) => (
           <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
             <NavIcon tab={k} />
             <span>{t(`nav.${k}`)}</span>
@@ -152,6 +155,12 @@ function NavIcon({ tab }: { tab: Tab }) {
       <svg {...common} strokeLinecap="round" strokeLinejoin="round">
         <rect x="3" y="6" width="13" height="12" rx="2" />
         <path d="M16 10l5-3v10l-5-3z" />
+      </svg>
+    );
+  if (tab === "files")
+    return (
+      <svg {...common} strokeLinecap="round" strokeLinejoin="round">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
       </svg>
     );
   if (tab === "gps")

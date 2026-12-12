@@ -33,6 +33,7 @@ benvenute segnalazioni di prove sulla camera vera.
 | Scatto foto | implementato, da confermare sulla camera |
 | Sincronizzazione dell'orologio | implementato |
 | Elenco file, download foto | implementato |
+| Pagina File nell'app: elenco, download con avanzamento, annulla e riprendi | implementato, da confermare sulla camera |
 | Download dei file via FTP, con ripresa | implementato, da confermare sulla camera |
 | Abbinamento GPX: GPS nelle foto, un .gpx per video | implementato |
 | Vista dal vivo nell'app (RTSP, H.264), `ga300 live-probe` | funziona sulla camera vera (640x360) |

@@ -307,3 +307,15 @@ a { color: var(--blue-2); }
 .live-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; margin-bottom: 0.8rem; }
 .live-canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
 .live-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 1rem; text-align: center; color: #9aa; font-size: 0.95rem; }
+
+/* Files */
+.file-filter { display: flex; gap: 0.4rem; margin-bottom: 0.8rem; flex-wrap: wrap; }
+.file-filter .btn.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+.file-row { padding: 0.6rem 0; border-bottom: 1px solid rgba(255,255,255,0.08); }
+.file-row:last-child { border-bottom: none; }
+.file-main { display: flex; align-items: center; gap: 0.6rem; }
+.file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-size { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+.file-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,0.12); margin-top: 0.4rem; overflow: hidden; }
+.file-bar > div { height: 100%; background: linear-gradient(90deg, var(--blue-2), var(--blue)); }
+.file-note { margin: 0.3rem 0 0; font-size: 0.8rem; color: var(--muted); word-break: break-all; }

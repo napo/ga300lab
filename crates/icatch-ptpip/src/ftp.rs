@@ -211,6 +211,22 @@ impl Ftp {
         dest: &Path,
         mut progress: impl FnMut(u64, u64),
     ) -> Result<u64> {
+        self.download_with(path, dest, |d, t| {
+            progress(d, t);
+            true
+        })
+    }
+
+    /// Like [`download`](Self::download), but `progress` returns `false` to
+    /// cancel. A cancelled transfer returns an `Io` error of kind
+    /// `Interrupted`; the partial file stays, so a later download resumes it.
+    /// The connection is not usable afterwards: drop it.
+    pub fn download_with(
+        &mut self,
+        path: &str,
+        dest: &Path,
+        mut progress: impl FnMut(u64, u64) -> bool,
+    ) -> Result<u64> {
         let total = self.size(path)?;
         let have = std::fs::metadata(dest).map(|m| m.len()).unwrap_or(0);
         if have == total {
@@ -241,7 +257,13 @@ impl Ftp {
             }
             file.write_all(&buf[..n])?;
             done += n as u64;
-            progress(done, total);
+            if !progress(done, total) {
+                file.flush()?;
+                return Err(FtpError::Io(std::io::Error::new(
+                    std::io::ErrorKind::Interrupted,
+                    "cancelled",
+                )));
+            }
         }
         file.flush()?;
         drop(data);

@@ -33,6 +33,7 @@ reports are welcome.
 | Photo capture | implemented, to be confirmed on the camera |
 | Camera clock sync | implemented |
 | File list, photo download | implemented |
+| Files page in the app: list, download with progress, cancel and resume | implemented, to be confirmed on the camera |
 | File download over FTP, with resume | implemented, to be confirmed on the camera |
 | GPX matching: GPS in photos, a .gpx per video | implemented |
 | Live view in the app (RTSP, H.264), `ga300 live-probe` | works on the real camera (640x360) |

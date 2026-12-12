@@ -2,7 +2,7 @@
 // Simulated GA300 for trying the app without a camera. Values come from a
 // real GA300 (firmware V3.1.2.1-A).
 
-import type { Backend, Setting, SettingValue, Status } from "./api";
+import type { Backend, FileProgress, RemoteFile, Setting, SettingValue, Status } from "./api";
 import { MODE } from "./api";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -61,8 +61,41 @@ export function createDemoCamera(): Backend {
     if (mode === MODE.RECORDING) free = Math.max(0, free - 15_000_000);
   }, 1000);
 
+  const files: RemoteFile[] = [
+    { name: "VID_0004.MP4", path: "/DCIM/100MEDIA/VID_0004.MP4", size: 812_000_000, kind: "video" },
+    { name: "IMG_0003.JPG", path: "/DCIM/100MEDIA/IMG_0003.JPG", size: 6_100_000, kind: "photo" },
+    { name: "VID_0002.MP4", path: "/DCIM/100MEDIA/VID_0002.MP4", size: 2_400_000_000, kind: "video" },
+    { name: "IMG_0001.JPG", path: "/DCIM/100MEDIA/IMG_0001.JPG", size: 5_900_000, kind: "photo" },
+  ];
+  let onProgress: ((p: FileProgress) => void) | null = null;
+  let cancelled = false;
+
   return {
     demo: true,
+    async filesList() {
+      await wait(300);
+      return files;
+    },
+    async fileDownload(path) {
+      const f = files.find((x) => x.path === path);
+      if (!f) throw new Error("no such file");
+      cancelled = false;
+      for (let i = 1; i <= 10; i++) {
+        await wait(150);
+        if (cancelled) throw new Error("cancelled");
+        onProgress?.({ path, done: (f.size * i) / 10, total: f.size });
+      }
+      return `~/Downloads/GA300Lab/files/${f.name}`;
+    },
+    async fileCancel() {
+      cancelled = true;
+    },
+    async onFileProgress(cb) {
+      onProgress = cb;
+      return () => {
+        onProgress = null;
+      };
+    },
     async connect() {
       await wait(400);
       return { model: "GA300", firmware: "V3.1.2.1-A (demo)", clock: null };

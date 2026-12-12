@@ -9,6 +9,7 @@ mod tracks;
 
 use icatch_ptpip::Camera;
 use icatch_ptpip::client::mode;
+use icatch_ptpip::ftp::Ftp;
 use icatch_ptpip::ptp::{self, PropForm, PropValue, PtpError};
 use icatch_ptpip::ptpip;
 use serde::Serialize;
@@ -58,6 +59,8 @@ struct AppState {
     session: Mutex<Option<Session>>,
     /// Stop flag of the running live view, if any.
     live: Mutex<Option<Arc<AtomicBool>>>,
+    /// Cancel flag of the running file download, if any.
+    transfer: Mutex<Option<Arc<AtomicBool>>>,
     next_id: AtomicU64,
 }
 
@@ -230,6 +233,11 @@ async fn disconnect(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         stop_live(&state);
+        if let Ok(g) = state.transfer.lock()
+            && let Some(f) = g.as_ref()
+        {
+            f.store(true, Ordering::Relaxed);
+        }
         if let Some(s) = state.session.lock().map_err(|e| e.to_string())?.take() {
             let _ = s.events.shutdown(Shutdown::Both);
             // Camera's Drop closes the PTP session.
@@ -293,6 +301,142 @@ async fn live_start(
 #[tauri::command]
 fn live_stop(app: AppHandle) {
     stop_live(&app.state::<AppState>());
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct RemoteFile {
+    name: String,
+    path: String,
+    size: u64,
+    /// `video` or `photo`.
+    kind: &'static str,
+}
+
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct FileProgress {
+    path: String,
+    done: u64,
+    total: u64,
+}
+
+fn session_host(state: &AppState) -> Result<String, String> {
+    state
+        .session
+        .lock()
+        .map_err(|e| e.to_string())?
+        .as_ref()
+        .map(|s| s.host.clone())
+        .ok_or_else(|| "not connected".to_string())
+}
+
+/// Photos and videos on the camera's card, newest first (the camera numbers
+/// files upward). Uses its own FTP connection.
+#[tauri::command]
+async fn files_list(app: AppHandle) -> Result<Vec<RemoteFile>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let host = session_host(&app.state::<AppState>())?;
+        let mut ftp = Ftp::connect(&host).map_err(|e| e.to_string())?;
+        let all = ftp.walk("/").map_err(|e| e.to_string())?;
+        ftp.quit();
+        let mut out: Vec<RemoteFile> = all
+            .into_iter()
+            .filter_map(|e| {
+                let kind = match ga300_geo::media::kind_of(std::path::Path::new(&e.name))? {
+                    ga300_geo::media::Kind::Photo => "photo",
+                    ga300_geo::media::Kind::Video => "video",
+                };
+                Some(RemoteFile {
+                    name: e.name,
+                    path: e.path,
+                    size: e.size,
+                    kind,
+                })
+            })
+            .collect();
+        out.reverse();
+        Ok(out)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Downloads one file into `<Downloads>/GA300Lab/files` and returns its path.
+/// Progress is emitted as `file-progress`; a partial file is resumed.
+#[tauri::command]
+async fn file_download(app: AppHandle, path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        let host = session_host(&state)?;
+        let name = std::path::Path::new(&path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .ok_or("bad file name")?
+            .to_string();
+        let dir = app
+            .state::<TrackState>()
+            .tracks_dir
+            .parent()
+            .map(|p| p.join("files"))
+            .ok_or("no download folder")?;
+        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+        let dest = dir.join(&name);
+
+        let cancel = Arc::new(AtomicBool::new(false));
+        {
+            let mut g = state.transfer.lock().map_err(|e| e.to_string())?;
+            if g.is_some() {
+                return Err("another download is running".to_string());
+            }
+            *g = Some(cancel.clone());
+        }
+        let result = (|| {
+            let mut ftp = Ftp::connect(&host).map_err(|e| e.to_string())?;
+            let mut last = std::time::Instant::now() - Duration::from_secs(1);
+            let r = ftp.download_with(&path, &dest, |done, total| {
+                if last.elapsed() >= Duration::from_millis(300) || done == total {
+                    last = std::time::Instant::now();
+                    let _ = app.emit(
+                        "file-progress",
+                        FileProgress {
+                            path: path.clone(),
+                            done,
+                            total,
+                        },
+                    );
+                }
+                !cancel.load(Ordering::Relaxed)
+            });
+            match r {
+                Ok(_) => {
+                    ftp.quit();
+                    Ok(dest.display().to_string())
+                }
+                Err(icatch_ptpip::ftp::FtpError::Io(e))
+                    if e.kind() == std::io::ErrorKind::Interrupted =>
+                {
+                    Err("cancelled".to_string())
+                }
+                Err(e) => Err(e.to_string()),
+            }
+        })();
+        if let Ok(mut g) = state.transfer.lock() {
+            g.take();
+        }
+        result
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn file_cancel(app: AppHandle) {
+    if let Ok(g) = app.state::<AppState>().transfer.lock()
+        && let Some(f) = g.as_ref()
+    {
+        f.store(true, Ordering::Relaxed);
+    }
 }
 
 #[tauri::command]
@@ -526,6 +670,9 @@ pub fn run() {
             disconnect,
             live_start,
             live_stop,
+            files_list,
+            file_download,
+            file_cancel,
             status,
             rec_start,
             rec_stop,

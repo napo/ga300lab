@@ -28,6 +28,19 @@ export interface Setting {
   range: [SettingValue, SettingValue, SettingValue] | null;
 }
 
+export interface RemoteFile {
+  name: string;
+  path: string;
+  size: number;
+  kind: "video" | "photo";
+}
+
+export interface FileProgress {
+  path: string;
+  done: number;
+  total: number;
+}
+
 export interface CameraEvent {
   code: number;
   name: string;
@@ -45,6 +58,12 @@ export interface Backend {
   capture(): Promise<void>;
   settings(): Promise<Setting[]>;
   setSetting(code: number, value: SettingValue): Promise<SettingValue>;
+  /** Photos and videos on the card, newest first. */
+  filesList(): Promise<RemoteFile[]>;
+  /** Downloads one file; resolves with the saved path. */
+  fileDownload(path: string): Promise<string>;
+  fileCancel(): Promise<void>;
+  onFileProgress(cb: (p: FileProgress) => void): Promise<() => void>;
   /** Starts the live view; `onFrame` gets each message (see src-tauri/src/live.rs). */
   liveStart(width: number, height: number, onFrame: (m: ArrayBuffer) => void): Promise<void>;
   liveStop(): Promise<void>;
@@ -75,6 +94,13 @@ function tauriBackend(): Backend {
     capture: () => call("capture"),
     settings: () => call("settings"),
     setSetting: (code, value) => call("set_setting", { code, value }),
+    filesList: () => call("files_list"),
+    fileDownload: (path) => call("file_download", { path }),
+    fileCancel: () => call("file_cancel"),
+    async onFileProgress(cb) {
+      const { listen } = await event;
+      return listen<FileProgress>("file-progress", (e) => cb(e.payload));
+    },
     async liveStart(width, height, onFrame) {
       const { Channel } = await core;
       const ch = new Channel<ArrayBuffer>();
