@@ -8,6 +8,25 @@ Version numbers: the middle number changes when something new arrives, the last 
 
 Notes in Italian and English for each version are in [docs/releases](docs/releases).
 
+## 0.2.0 — 2026-12-12
+
+You can now **see what the camera sees**, **manage the files on the card** from the app and **join videos**. This version also fixes FTP, which did not work with the real camera.
+
+#### New
+
+- **Live view.** The camera's picture on the Remote page, above the record button, and in a "Live" tab. It starts only when you press Start and can be hidden: with the picture visible the record button shrinks so that everything fits on one screen.
+- **Files page with a table.** Photos and videos on the card with name, type, size and date, sortable by clicking the headers. Select several files and **download** them in a queue (with progress, cancel and resume of interrupted downloads) or **delete** them, always after a confirmation. Files already downloaded are marked.
+- **Join videos** (desktop app, needs `ffmpeg`). Pick the downloaded files, the order and the format: MP4 without re-encoding, or conversion to H.264, H.264 720p, H.265 or WebM. Not available on Android.
+- **Finding the camera.** The "Look for the camera" button and the `ga300 find` command look for its address on the network instead of assuming it.
+- **`ga300` command**: new `live-probe` to try the video stream.
+
+#### Fixes
+
+- **FTP with the real camera.** The login is `anonymous`, commands are sent in a single packet and the file list is read with `CWD` and `LIST` (the camera refuses `LIST` with options). Before, listing and downloading files did not work.
+- `ga300 capture` now changes mode and shoots in the same session, like the app: before, it could freeze the camera.
+- `ga300 find` recognises the camera by its FTP banner and does not take over the control session.
+- Hidden folders on the card (such as the `.Trash-1000` bin) no longer show up among the files.
+
 ## 0.1.1 — 2026-12-12
 
 First release published with installable apps. The `v0.1.0` tag was created before the work reached `main` and has no release: 0.1.1 contains everything described for 0.1.0.
