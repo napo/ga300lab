@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Merged by Tauri into the iOS app's Info.plist. -->
+<plist version="1.0">
+<dict>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>GA300Lab records a GPS track to georeference your photos and videos.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>GA300Lab connects to the camera over its Wi-Fi network.</string>
+</dict>
+</plist>

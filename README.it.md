@@ -100,10 +100,14 @@ I messaggi sono in inglese o in italiano. La lingua si sceglie con
 | `docs/protocol.md` | Cosa si sa del protocollo della camera (in inglese) |
 | `brand/` | Logo e icona (SVG/PNG); `make_logo.py` li rigenera |
 
-## Release
+## Release e aggiornamenti
 
-Il push di un tag come `v0.1.0` pubblica una release su GitHub con il comando
-`ga300` per Linux (x86_64, ARM64), macOS (Apple Silicon, Intel) e Windows.
+Le app e il comando `ga300` si scaricano dalle
+[release](https://github.com/napo/ga300lab/releases): Windows, macOS, Linux,
+Android e una build sperimentale non firmata per iPhone/iPad. Le app installate
+avvisano quando esce una nuova versione e si aggiornano da sole. Cosa cambia:
+[CHANGELOG.md](CHANGELOG.md). Come si fanno le release (in inglese):
+[docs/releases.md](docs/releases.md).
 
 ## Licenza
 

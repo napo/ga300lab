@@ -60,6 +60,10 @@ fn run(mut args: Vec<String>, t: &'static Texts) -> Res<()> {
         println!("{}", t.usage);
         return Ok(());
     };
+    if matches!(cmd.as_str(), "--version" | "-V" | "version") {
+        println!("ga300 {}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     if matches!(cmd.as_str(), "help" | "-h" | "--help") {
         println!("{}", t.usage);
         return Ok(());

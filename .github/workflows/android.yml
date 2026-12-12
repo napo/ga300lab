@@ -44,13 +44,18 @@ jobs:
         run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
       - name: Generate the Android project
         run: npx tauri android init --ci
+      # init writes Tauri's default icons into src-tauri/gen: put the logo in their place.
+      - name: Icons from the logo
+        run: |
+          npx tauri icon src-tauri/app-icon.png
+          cmp src-tauri/gen/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher.png
       - name: Build
         run: npx tauri android build --debug --apk --target aarch64
       - name: Check the APK (package, permissions, native code)
         run: |
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -1)
-          "$aapt" dump badging "$apk" | grep -E "^package:|^native-code:|uses-permission:"
+          "$aapt" dump badging "$apk" | grep -E "^package:|^native-code:|^application-icon-640|uses-permission:"
           "$aapt" dump permissions "$apk" | grep -q ACCESS_FINE_LOCATION
           unzip -l "$apk" | grep -q "lib/arm64-v8a/.*\.so"
           ls -la "$apk"

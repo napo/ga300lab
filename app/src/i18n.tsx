@@ -116,6 +116,21 @@ const en = {
   "about.source": "Source code: {url}",
   "about.camera": "Camera: {model}, firmware {firmware}",
   "about.clock": "Camera clock set to {clock}",
+  "update.available": "GA300Lab {version} is available.",
+  "update.installed": "You have {version}.",
+  "update.now": "Update now",
+  "update.download": "Download",
+  "update.later": "Later",
+  "update.downloading": "Downloading…",
+  "update.progress": "Downloading {n}%…",
+  "update.installing": "Installing, the app will restart…",
+  "update.failed": "The update did not work: try again later or download it from GitHub.",
+  "update.mobileHint": "The new version opens in the browser: install it over this one.",
+  "update.updated": "Updated to GA300Lab {version}.",
+  "update.whatsNew": "What's new",
+  "about.version": "Version {version}",
+  "about.releaseNotes": "Release notes",
+  "about.updateChecks": "Check for new versions when the app starts",
 };
 
 export type Key = keyof typeof en;
@@ -232,6 +247,21 @@ const it: Record<Key, string> = {
   "about.source": "Codice sorgente: {url}",
   "about.camera": "Camera: {model}, firmware {firmware}",
   "about.clock": "Orologio della camera impostato a {clock}",
+  "update.available": "È disponibile GA300Lab {version}.",
+  "update.installed": "Hai la {version}.",
+  "update.now": "Aggiorna ora",
+  "update.download": "Scarica",
+  "update.later": "Più tardi",
+  "update.downloading": "Download in corso…",
+  "update.progress": "Download {n}%…",
+  "update.installing": "Installazione, l'app si riavvierà…",
+  "update.failed": "L'aggiornamento non è riuscito: riprova più tardi o scaricalo da GitHub.",
+  "update.mobileHint": "La nuova versione si apre nel browser: installala sopra questa.",
+  "update.updated": "Aggiornato a GA300Lab {version}.",
+  "update.whatsNew": "Novità",
+  "about.version": "Versione {version}",
+  "about.releaseNotes": "Note di rilascio",
+  "about.updateChecks": "Controlla se ci sono nuove versioni all'avvio",
 };
 
 export type Lang = "en" | "it";

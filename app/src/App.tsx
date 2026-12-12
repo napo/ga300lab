@@ -8,6 +8,7 @@ import { RemotePage } from "./pages/RemotePage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { useCamera } from "./useCamera";
 import { useTrack } from "./useTrack";
+import { UpdateNotice } from "./UpdateNotice";
 
 const WITH_REC_KEY = "ga300lab.gpsWithRec";
 
@@ -71,6 +72,7 @@ export function App() {
           </button>
         )}
       </header>
+      <UpdateNotice />
 
       <div className="content">
         {tab === "gps" ? (

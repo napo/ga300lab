@@ -426,11 +426,18 @@ fn track_list(st: tauri::State<'_, TrackState>) -> Vec<tracks::TrackFile> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let builder = tauri::Builder::default();
+    // Opens links (release page, APK download) in the system browser.
+    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
     // The plugin only works on Android and iOS; desktop uses the webview's
     // geolocation, if any.
     #[cfg(mobile)]
     let builder = builder.plugin(tauri_plugin_geolocation::init());
+    // Automatic updates, always confirmed by the user (desktop only: Android
+    // gets a notice that opens the new APK in the browser).
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
     builder
         .manage(AppState::default())
         .setup(|app| {

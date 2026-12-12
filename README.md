@@ -98,10 +98,14 @@ then `GA300_LANG`, then the system locale (`LANG`); the default is English.
 | `docs/protocol.md` | What is known about the camera's protocol |
 | `brand/` | Logo and icon (SVG/PNG); `make_logo.py` regenerates them |
 
-## Releases
+## Releases and updates
 
-Pushing a tag such as `v0.1.0` publishes a GitHub release with the `ga300`
-command for Linux (x86_64, ARM64), macOS (Apple Silicon, Intel) and Windows.
+Download the apps and the `ga300` command from the
+[releases](https://github.com/napo/ga300lab/releases): Windows, macOS, Linux,
+Android, and an experimental unsigned build for iPhone/iPad. The installed
+apps tell you when a new version is out and update themselves. What changed:
+[CHANGELOG.md](CHANGELOG.md). How releases are made:
+[docs/releases.md](docs/releases.md).
 
 ## License
 

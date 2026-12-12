@@ -26,6 +26,9 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - name: Same version in every file
+        if: matrix.os == 'ubuntu-latest'
+        run: node scripts/check-version.mjs
       - name: Format
         if: matrix.os == 'ubuntu-latest'
         run: cargo fmt --all --check
