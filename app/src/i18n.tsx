@@ -1,0 +1,266 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// English and Italian UI strings. Italian must have exactly the same keys
+// (enforced by its type). Placeholders use `{name}`.
+
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+
+const en = {
+  "app.tagline": "Remote control for the Wolfang GA300",
+
+  "nav.remote": "Remote",
+  "nav.settings": "Settings",
+  "nav.about": "About",
+
+  "common.on": "On",
+  "common.off": "Off",
+  "common.auto": "Auto",
+  "common.ok": "OK",
+  "common.retry": "Retry",
+  "common.language": "Language",
+
+  "connect.title": "Connect to the camera",
+  "connect.help": "Turn on the camera's Wi-Fi, connect this device to the camera's network, then tap Connect.",
+  "connect.address": "Camera address",
+  "connect.syncClock": "Set the camera clock to this device's time",
+  "connect.button": "Connect",
+  "connect.connecting": "Connecting…",
+  "connect.demo": "Try the demo (no camera needed)",
+  "connect.failed": "Could not connect: {error}",
+
+  "header.demo": "demo",
+  "header.disconnect": "Disconnect",
+
+  "remote.recording": "Recording",
+  "remote.ready": "Ready to record",
+  "remote.photoReady": "Ready for photos",
+  "remote.tapToStart": "Tap to start",
+  "remote.tapToStop": "Tap to stop",
+  "remote.confirmStop": "Tap again to stop",
+  "remote.tapToShoot": "Tap to take a photo",
+  "remote.video": "Video",
+  "remote.photo": "Photo",
+  "remote.battery": "Battery",
+  "remote.externalPower": "External power",
+  "remote.card": "Card",
+  "remote.cardFree": "{free} free",
+  "remote.photoTaken": "Photo taken",
+  "remote.alreadyRecording": "The camera was already recording when you connected: the timer starts now.",
+  "remote.alertStopped": "Recording stopped. The camera is no longer recording.",
+  "remote.alertLost": "Connection to the camera lost. It may still be recording, but this device cannot check.",
+  "remote.reconnect": "Reconnect",
+  "remote.cardAlmostFull": "Card almost full: {free} left.",
+  "remote.batteryLow": "Battery low.",
+
+  "settings.title": "Camera settings",
+  "settings.loading": "Reading settings…",
+  "settings.saved": "Saved",
+  "settings.recordingLocked": "Settings cannot be changed while recording.",
+  "settings.group.video": "Video",
+  "settings.group.photo": "Photo",
+  "settings.group.image": "Image",
+  "settings.group.camera": "Camera",
+
+  "setting.0xd605": "Resolution and frame rate",
+  "setting.0x5003": "Photo size",
+  "setting.0xd724": "Image stabilisation",
+  "setting.0x5005": "White balance",
+  "setting.0x500f": "ISO",
+  "setting.0xd723": "Exposure compensation",
+  "setting.0xd727": "Wind noise reduction",
+  "setting.0xd725": "File length (loop recording)",
+  "setting.0xd726": "Fast motion (hyperlapse)",
+  "setting.0xd615": "Slow motion",
+  "setting.0x5012": "Self-timer",
+  "setting.0x5018": "Burst",
+  "setting.0x501b": "Timelapse interval",
+  "setting.0x501a": "Timelapse duration",
+  "setting.0xd606": "Light frequency",
+  "setting.0xd607": "Date stamp",
+  "setting.0xd720": "Screen saver",
+
+  "value.unlimited": "Unlimited",
+  "value.minutes": "{n} min",
+  "value.seconds": "{n} s",
+  "value.shots": "{n} shots",
+  "value.highSpeed": "High speed",
+  "value.wb.1": "Auto",
+  "value.wb.2": "Daylight",
+  "value.wb.3": "Cloudy",
+  "value.wb.4": "Fluorescent",
+  "value.wb.5": "Incandescent",
+  "value.date.1": "Off",
+  "value.date.2": "Date",
+  "value.date.3": "Date and time",
+
+  "about.text": "GA300Lab is an independent open-source project to control the Wolfang GA300 action camera without the vendor app.",
+  "about.disclaimer": "Not affiliated with, sponsored by, or endorsed by Wolfang or iCatch Technology.",
+  "about.license": "License: GNU AGPL v3.0 or later",
+  "about.source": "Source code: {url}",
+  "about.camera": "Camera: {model}, firmware {firmware}",
+  "about.clock": "Camera clock set to {clock}",
+};
+
+export type Key = keyof typeof en;
+
+const it: Record<Key, string> = {
+  "app.tagline": "Telecomando per la Wolfang GA300",
+
+  "nav.remote": "Telecomando",
+  "nav.settings": "Impostazioni",
+  "nav.about": "Info",
+
+  "common.on": "Attivo",
+  "common.off": "Disattivo",
+  "common.auto": "Automatico",
+  "common.ok": "OK",
+  "common.retry": "Riprova",
+  "common.language": "Lingua",
+
+  "connect.title": "Collegati alla camera",
+  "connect.help": "Accendi il Wi-Fi della camera, collega questo dispositivo alla sua rete, poi tocca Connetti.",
+  "connect.address": "Indirizzo della camera",
+  "connect.syncClock": "Imposta l'orologio della camera con l'ora di questo dispositivo",
+  "connect.button": "Connetti",
+  "connect.connecting": "Connessione…",
+  "connect.demo": "Prova la demo (senza camera)",
+  "connect.failed": "Connessione non riuscita: {error}",
+
+  "header.demo": "demo",
+  "header.disconnect": "Disconnetti",
+
+  "remote.recording": "In registrazione",
+  "remote.ready": "Pronta a registrare",
+  "remote.photoReady": "Pronta per le foto",
+  "remote.tapToStart": "Tocca per avviare",
+  "remote.tapToStop": "Tocca per fermare",
+  "remote.confirmStop": "Tocca di nuovo per fermare",
+  "remote.tapToShoot": "Tocca per scattare",
+  "remote.video": "Video",
+  "remote.photo": "Foto",
+  "remote.battery": "Batteria",
+  "remote.externalPower": "Alimentazione esterna",
+  "remote.card": "Scheda",
+  "remote.cardFree": "{free} liberi",
+  "remote.photoTaken": "Foto scattata",
+  "remote.alreadyRecording": "La camera stava già registrando quando ti sei collegato: il timer parte da ora.",
+  "remote.alertStopped": "Registrazione interrotta. La camera non sta più registrando.",
+  "remote.alertLost": "Connessione con la camera persa. Potrebbe ancora registrare, ma questo dispositivo non può verificarlo.",
+  "remote.reconnect": "Ricollegati",
+  "remote.cardAlmostFull": "Scheda quasi piena: restano {free}.",
+  "remote.batteryLow": "Batteria scarica.",
+
+  "settings.title": "Impostazioni della camera",
+  "settings.loading": "Lettura delle impostazioni…",
+  "settings.saved": "Salvato",
+  "settings.recordingLocked": "Le impostazioni non si possono cambiare durante la registrazione.",
+  "settings.group.video": "Video",
+  "settings.group.photo": "Foto",
+  "settings.group.image": "Immagine",
+  "settings.group.camera": "Camera",
+
+  "setting.0xd605": "Risoluzione e fotogrammi",
+  "setting.0x5003": "Dimensione foto",
+  "setting.0xd724": "Stabilizzazione",
+  "setting.0x5005": "Bilanciamento del bianco",
+  "setting.0x500f": "ISO",
+  "setting.0xd723": "Compensazione esposizione",
+  "setting.0xd727": "Riduzione rumore del vento",
+  "setting.0xd725": "Durata file (registrazione in loop)",
+  "setting.0xd726": "Movimento accelerato (hyperlapse)",
+  "setting.0xd615": "Rallentatore",
+  "setting.0x5012": "Autoscatto",
+  "setting.0x5018": "Raffica",
+  "setting.0x501b": "Intervallo timelapse",
+  "setting.0x501a": "Durata timelapse",
+  "setting.0xd606": "Frequenza della luce",
+  "setting.0xd607": "Data in sovraimpressione",
+  "setting.0xd720": "Salvaschermo",
+
+  "value.unlimited": "Illimitata",
+  "value.minutes": "{n} min",
+  "value.seconds": "{n} s",
+  "value.shots": "{n} scatti",
+  "value.highSpeed": "Alta velocità",
+  "value.wb.1": "Automatico",
+  "value.wb.2": "Luce diurna",
+  "value.wb.3": "Nuvoloso",
+  "value.wb.4": "Fluorescente",
+  "value.wb.5": "Incandescenza",
+  "value.date.1": "Disattivata",
+  "value.date.2": "Data",
+  "value.date.3": "Data e ora",
+
+  "about.text": "GA300Lab è un progetto open source indipendente per comandare l'action camera Wolfang GA300 senza l'app del produttore.",
+  "about.disclaimer": "Non affiliato, sponsorizzato o approvato da Wolfang o da iCatch Technology.",
+  "about.license": "Licenza: GNU AGPL v3.0 o successiva",
+  "about.source": "Codice sorgente: {url}",
+  "about.camera": "Camera: {model}, firmware {firmware}",
+  "about.clock": "Orologio della camera impostato a {clock}",
+};
+
+export type Lang = "en" | "it";
+export const LANGS: Record<Lang, string> = { en: "English", it: "Italiano" };
+const DICTS: Record<Lang, Record<Key, string>> = { en, it };
+
+export type Params = Record<string, string | number>;
+export type T = (key: Key, params?: Params) => string;
+
+export function translate(lang: Lang, key: Key, params?: Params): string {
+  let s = DICTS[lang][key] ?? en[key] ?? key;
+  if (params) for (const [k, v] of Object.entries(params)) s = s.split(`{${k}}`).join(String(v));
+  return s;
+}
+
+export function hasKey(key: string): key is Key {
+  return key in en;
+}
+
+const STORAGE_KEY = "ga300lab.lang";
+
+function initialLang(): Lang {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === "en" || saved === "it") return saved;
+  } catch {
+    /* storage unavailable */
+  }
+  const nav = typeof navigator !== "undefined" ? navigator.language : "en";
+  return nav.toLowerCase().startsWith("it") ? "it" : "en";
+}
+
+interface I18n {
+  lang: Lang;
+  setLang: (l: Lang) => void;
+  t: T;
+}
+
+const Ctx = createContext<I18n | null>(null);
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  const [lang, setLangState] = useState<Lang>(initialLang);
+  const value = useMemo<I18n>(
+    () => ({
+      lang,
+      setLang: (l) => {
+        setLangState(l);
+        try {
+          localStorage.setItem(STORAGE_KEY, l);
+        } catch {
+          /* storage unavailable */
+        }
+        document.documentElement.lang = l;
+      },
+      t: (key, params) => translate(lang, key, params),
+    }),
+    [lang],
+  );
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useI18n(): I18n {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useI18n outside I18nProvider");
+  return v;
+}
+
+export const DICTIONARIES = DICTS;

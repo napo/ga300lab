@@ -1,5 +1,8 @@
 [workspace]
 members = ["crates/icatch-ptpip", "crates/ga300-cli"]
+# The Tauri app has its own workspace: it needs GUI system libraries that the
+# library and the CLI do not.
+exclude = ["app/src-tauri"]
 resolver = "2"
 
 [workspace.package]

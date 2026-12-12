@@ -31,7 +31,7 @@ benvenute segnalazioni di prove sulla camera vera.
 | Elenco file, download foto | implementato |
 | Download video (FTP), live view (RTSP) | in programma |
 | Traccia GPS del telefono → GPX / file georeferenziati | in programma |
-| App Android (Tauri v2) | in programma |
+| App per Android, Linux, macOS, Windows (Tauri v2) | prima versione, vedi [app/](app/README.md) |
 
 ## Compilazione
 
@@ -72,6 +72,7 @@ I messaggi sono in inglese o in italiano. La lingua si sceglie con
 |---|---|
 | `crates/icatch-ptpip` | Libreria: client PTP/IP per camere con chip iCatch. Può funzionare anche con altre camere della stessa famiglia |
 | `crates/ga300-cli` | Il comando `ga300` |
+| `app/` | App multipiattaforma (Tauri v2 + React) |
 | `docs/protocol.md` | Cosa si sa del protocollo della camera (in inglese) |
 | `brand/` | Logo e icona (SVG/PNG); `make_logo.py` li rigenera |
 

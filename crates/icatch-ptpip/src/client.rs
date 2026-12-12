@@ -2,7 +2,8 @@
 //! High-level camera client.
 
 use crate::ptp::{
-    self, DeviceInfo, ObjectInfo, PropDesc, PropValue, PtpError, Reader, Result, Writer, op,
+    self, DeviceInfo, ObjectInfo, PropDesc, PropValue, PtpError, Reader, Result, StorageInfo,
+    Writer, op,
 };
 use crate::ptpip::{self, *};
 use std::net::{TcpStream, ToSocketAddrs};
@@ -218,6 +219,40 @@ impl Camera {
     pub fn set_datetime(&mut self, dt: &chrono::NaiveDateTime) -> Result<()> {
         let s = dt.format("%Y%m%dT%H%M%S").to_string();
         self.set_prop(0x5011, ptp::DT_STR, &PropValue::Str(s))
+    }
+
+    /// Timeout for each read on the command channel (default 30 s).
+    pub fn set_timeout(&mut self, t: Duration) -> Result<()> {
+        self.cmd.set_read_timeout(Some(t))?;
+        Ok(())
+    }
+
+    /// Battery level from property 0x5001: 0, 33, 66, 100; 255 has been seen
+    /// on a GA300 and probably means external power / unknown.
+    pub fn battery_level(&mut self) -> Result<u8> {
+        match self.get_prop(0x5001, ptp::DT_UINT8)? {
+            PropValue::Uint(v) => Ok(v as u8),
+            other => Err(PtpError::Protocol(format!(
+                "unexpected battery value: {other:?}"
+            ))),
+        }
+    }
+
+    pub fn storage_info(&mut self, storage_id: u32) -> Result<StorageInfo> {
+        StorageInfo::parse(
+            &self
+                .transaction(op::GET_STORAGE_INFO, &[storage_id], None)?
+                .data,
+        )
+    }
+
+    /// Capacity and free space of the first storage (the memory card).
+    pub fn card_info(&mut self) -> Result<StorageInfo> {
+        let ids = self.storage_ids()?;
+        let id = *ids
+            .first()
+            .ok_or_else(|| PtpError::Protocol("no storage".into()))?;
+        self.storage_info(id)
     }
 
     pub fn storage_ids(&mut self) -> Result<Vec<u32>> {

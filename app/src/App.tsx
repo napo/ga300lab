@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { useState } from "react";
+import { useI18n } from "./i18n";
+import { AboutPage } from "./pages/AboutPage";
+import { ConnectPage } from "./pages/ConnectPage";
+import { RemotePage } from "./pages/RemotePage";
+import { SettingsPage } from "./pages/SettingsPage";
+import { useCamera } from "./useCamera";
+
+type Tab = "remote" | "settings" | "about";
+
+export function App() {
+  const { t } = useI18n();
+  const cam = useCamera();
+  const { backend, status, info, alert } = cam.state;
+  const [tab, setTab] = useState<Tab>("remote");
+  const [reconnecting, setReconnecting] = useState(false);
+  const recording = status?.recording ?? false;
+
+  const reconnect = async () => {
+    setReconnecting(true);
+    try {
+      await cam.connect(cam.state.lastHost, false, false);
+      cam.dismissAlert();
+    } catch {
+      /* stay on the alert; the user can retry or dismiss */
+    } finally {
+      setReconnecting(false);
+    }
+  };
+
+  return (
+    <div className={`app ${recording ? "is-recording" : ""}`}>
+      <header className="topbar">
+        <img src="/icon.png" alt="" className="topbar-logo" />
+        <span className="topbar-title">GA300Lab</span>
+        {backend?.demo && <span className="pill">{t("header.demo")}</span>}
+        {recording && <span className="rec-dot" aria-label={t("remote.recording")} />}
+        <span className="spacer" />
+        {backend && (
+          <button className="btn small ghost" onClick={cam.disconnect}>
+            {t("header.disconnect")}
+          </button>
+        )}
+      </header>
+
+      <div className="content">
+        {!backend ? (
+          <ConnectPage initialHost={cam.state.lastHost} onConnect={cam.connect} />
+        ) : tab === "remote" ? (
+          <RemotePage
+            backend={backend}
+            status={status}
+            recordingSince={cam.state.recordingSince}
+            joinedRecording={cam.state.joinedRecording}
+            onStart={cam.startRecording}
+            onStop={cam.stopRecording}
+            onRefresh={cam.refresh}
+          />
+        ) : tab === "settings" ? (
+          <SettingsPage backend={backend} recording={recording} />
+        ) : (
+          <AboutPage info={info} />
+        )}
+      </div>
+
+      {backend && (
+        <nav className="bottomnav">
+          {(["remote", "settings", "about"] as Tab[]).map((k) => (
+            <button key={k} className={tab === k ? "active" : ""} onClick={() => setTab(k)}>
+              <NavIcon tab={k} />
+              <span>{t(`nav.${k}`)}</span>
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {alert && (
+        <div className="alert-overlay" role="alertdialog">
+          <div className="alert-box">
+            <div className="alert-icon">!</div>
+            <p>{alert === "stopped" ? t("remote.alertStopped") : t("remote.alertLost")}</p>
+            <div className="alert-actions">
+              {alert === "lost" && !backend && (
+                <button className="btn primary" onClick={reconnect} disabled={reconnecting}>
+                  {reconnecting ? t("connect.connecting") : t("remote.reconnect")}
+                </button>
+              )}
+              <button className="btn" onClick={cam.dismissAlert}>
+                {t("common.ok")}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function NavIcon({ tab }: { tab: Tab }) {
+  const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2 };
+  if (tab === "remote")
+    return (
+      <svg {...common}>
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="4" fill="currentColor" />
+      </svg>
+    );
+  if (tab === "settings")
+    return (
+      <svg {...common} strokeLinecap="round">
+        <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+        <circle cx="16" cy="7" r="2" />
+        <circle cx="10" cy="17" r="2" />
+      </svg>
+    );
+  return (
+    <svg {...common} strokeLinecap="round">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v6M12 7.5v.5" />
+    </svg>
+  );
+}

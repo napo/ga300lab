@@ -1,0 +1,33 @@
+[package]
+name = "ga300lab-app"
+version = "0.1.0"
+description = "GA300Lab: remote control for the Wolfang GA300 action camera"
+authors = ["Maurizio Napolitano"]
+repository = "https://github.com/napo/GA300Lab"
+license = "AGPL-3.0-or-later"
+edition = "2024"
+rust-version = "1.85"
+
+# Own workspace: this crate needs GUI system libraries (see the root Cargo.toml).
+[workspace]
+
+[lib]
+# The `_lib` suffix avoids a name clash with the binary on Windows.
+name = "ga300lab_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+icatch-ptpip = { path = "../../crates/icatch-ptpip" }
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
