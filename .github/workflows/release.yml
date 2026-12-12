@@ -1,0 +1,302 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: Release
+
+# Pushing a version tag (vX.Y.Z, see docs/releases.md) builds everything and
+# publishes the GitHub release: installers for Windows, macOS, Linux, Android
+# (and an unsigned iOS IPA when its build works), the `ga300` command, the
+# signatures and latest.json for the automatic updates.
+# Actions → Release → Run workflow builds the same packages without publishing
+# anything: they stay as workflow artifacts.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: The tag matches the version in every file
+        run: node scripts/check-version.mjs ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+
+  cli:
+    name: CLI · ${{ matrix.target }}
+    needs: version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, archive: tar.gz }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-gnu, archive: tar.gz }
+          - { os: macos-latest, target: aarch64-apple-darwin, archive: tar.gz }
+          - { os: macos-latest, target: x86_64-apple-darwin, archive: tar.gz }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, archive: zip }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          key: cli-${{ matrix.target }}
+      - name: Build
+        run: cargo build --release --locked -p ga300-cli --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          version=$(node -p "require('./app/package.json').version")
+          name="ga300_${version}_${{ matrix.target }}"
+          mkdir -p cli-dist "$name"
+          bin="target/${{ matrix.target }}/release/ga300"
+          [ -f "$bin.exe" ] && bin="$bin.exe"
+          cp "$bin" LICENSE README.md README.it.md "$name/"
+          if [ "${{ matrix.archive }}" = zip ]; then
+            7z a "cli-dist/$name.zip" "$name" > /dev/null
+          else
+            tar czf "cli-dist/$name.tar.gz" "$name"
+          fi
+          ls -la cli-dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: GA300Lab-cli-${{ matrix.target }}
+          if-no-files-found: error
+          path: cli-dist/*
+
+  desktop:
+    name: Desktop · ${{ matrix.name }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows-x64, os: windows-latest, target: x86_64-pc-windows-msvc, bundles: "nsis,msi" }
+          - { name: macOS-Apple-Silicon, os: macos-latest, target: aarch64-apple-darwin, bundles: "app,dmg" }
+          - { name: macOS-Intel, os: macos-latest, target: x86_64-apple-darwin, bundles: "app,dmg" }
+          - { name: Linux-x64, os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, bundles: "deb,rpm,appimage" }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: app/src-tauri -> target
+          key: ${{ matrix.target }}
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - run: npm ci
+        working-directory: app
+      - run: npm test
+        working-directory: app
+      - name: Build installer
+        working-directory: app
+        shell: bash
+        run: |
+          # Updater files (signatures) only when the signing key is available.
+          extra=()
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then extra=(--config '{"bundle":{"createUpdaterArtifacts":false}}'); fi
+          npx tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }} "${extra[@]}" --ci -- --locked
+        env:
+          # Ad hoc signature: a usable macOS app without Apple notarisation.
+          APPLE_SIGNING_IDENTITY: "-"
+          # Signature of the automatic updates (scripts/setup-signing.sh).
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      - name: Collect packages and update files
+        shell: bash
+        run: node scripts/collect-desktop.mjs ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: GA300Lab-desktop-${{ matrix.name }}
+          if-no-files-found: error
+          path: desktop-dist/*
+
+  android:
+    name: Android · APK
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      SIGNED: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: app/src-tauri -> target
+          key: android-release
+      - name: Use the runner's Android NDK
+        run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - run: npm ci
+        working-directory: app
+      - name: Generate the Android project
+        working-directory: app
+        run: npx tauri android init --ci --skip-targets-install
+      # init writes Tauri's default icons into src-tauri/gen: put the logo in their place.
+      - name: Icons from the logo
+        working-directory: app
+        run: |
+          npx tauri icon src-tauri/app-icon.png
+          cmp src-tauri/gen/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher.png
+      - name: Release signing (optional)
+        run: python3 scripts/android-signing.py
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Debug APK, installable without a key
+        working-directory: app
+        run: npx tauri android build --debug --apk --target aarch64 armv7 x86_64 --ci -- --locked
+      - name: Release APK (if signed)
+        if: env.SIGNED == 'true'
+        working-directory: app
+        run: npx tauri android build --apk --target aarch64 armv7 x86_64 --ci -- --locked
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - name: Name the packages like the other builds
+        run: |
+          version=$(node -p "require('./app/package.json').version")
+          base="GA300Lab_${version}_android-universal"
+          out=app/src-tauri/gen/android/app/build/outputs/apk
+          mkdir -p android-dist
+          release_apk=$(find "$out" -path '*/release/*' -name '*.apk' | head -n 1)
+          debug_apk=$(find "$out" -path '*/debug/*' -name '*.apk' | head -n 1)
+          if [ "$SIGNED" = "true" ] && [ -n "$release_apk" ]; then
+            cp "$release_apk" "android-dist/${base}.apk"
+          else
+            cp "$debug_apk" "android-dist/${base}-debug.apk"
+          fi
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -1)
+          for apk in android-dist/*.apk; do
+            "$aapt" dump badging "$apk" | grep -E "^package:|^native-code:|^application-icon-640|uses-permission:"
+            "$aapt" dump permissions "$apk" | grep -q ACCESS_FINE_LOCATION
+          done
+          ls -lah android-dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: GA300Lab-android
+          if-no-files-found: error
+          path: android-dist/*
+      - name: Remove the temporary key
+        if: always()
+        run: rm -f app/src-tauri/gen/android/release.jks
+
+  ios:
+    name: iPhone and iPad · unsigned IPA
+    needs: version
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+          targets: aarch64-apple-ios
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: app/src-tauri -> target
+          key: aarch64-apple-ios
+      - run: npm ci
+        working-directory: app
+      - run: npx tauri ios init --ci --skip-targets-install
+        working-directory: app
+      # init writes Tauri's default icons into src-tauri/gen: put the logo in their place.
+      - name: Icons from the logo
+        working-directory: app
+        run: npx tauri icon src-tauri/app-icon.png
+      - name: Build without Apple credentials
+        working-directory: app
+        run: npx tauri ios build --target aarch64 --no-sign --ci -- --locked
+      # Unsigned IPA for sideloading (AltStore, Sideloadly): the .app inside a Payload folder.
+      - name: IPA
+        run: |
+          APP_PATH=$(find app/src-tauri/gen/apple/build -name "*.app" -type d | head -n 1)
+          test -n "$APP_PATH"
+          mkdir Payload
+          cp -R "$APP_PATH" Payload/
+          version=$(node -p "require('./app/package.json').version")
+          zip -qr "GA300Lab_${version}_iOS-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: GA300Lab-ios
+          if-no-files-found: error
+          path: GA300Lab_*_iOS-unsigned.ipa
+
+  release:
+    name: GitHub release
+    # iOS is optional: if its build fails, the release goes out without the IPA.
+    if: always() && startsWith(github.ref, 'refs/tags/v') && needs.cli.result == 'success' && needs.desktop.result == 'success' && needs.android.result == 'success'
+    needs: [cli, desktop, android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          path: release-assets
+          pattern: GA300Lab-*
+          merge-multiple: true
+      - name: Collect the release files
+        run: |
+          mkdir -p release-files
+          find release-assets/ -type f \( -name "*.exe" -o -name "*.msi" -o -name "*.dmg" -o -name "*.deb" -o -name "*.rpm" \
+            -o -name "*.AppImage" -o -name "*.apk" -o -name "*.ipa" -o -name "*.tar.gz" -o -name "*.zip" -o -name "*.sig" \) \
+            -exec cp {} release-files/ \;
+          ls -lah release-files/
+      - name: Automatic updates manifest (latest.json)
+        run: node scripts/updater-manifest.mjs release-files "${GITHUB_REF_NAME}"
+      - name: Release notes
+        id: notes
+        shell: bash
+        run: |
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          if [ -f "$notes" ]; then echo "path=$notes" >> "$GITHUB_OUTPUT"; fi
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3
+        with:
+          name: GA300Lab ${{ github.ref_name }}
+          files: release-files/*
+          body_path: ${{ steps.notes.outputs.path }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false

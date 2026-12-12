@@ -12,7 +12,7 @@ The camera is an access point; its address is `192.168.1.1`.
 | Port | Service | Use |
 |---|---|---|
 | 15740/tcp | PTP/IP (CIPA DC-X005) | control, settings, events, file list |
-| 21/tcp | FTP | file transfer (commonly `anonymous` / `anonymous@icatchtek.com` on iCatch cameras; to be confirmed) |
+| 21/tcp | FTP | file transfer; the SDK logs in as `wificam` / `wificam` and uses `LIST -aL`, `SIZE`, `MDTM`, `REST`, `RETR` (passive mode) |
 | 554/tcp | RTSP | live view |
 
 PTP/IP uses two TCP connections: commands/data and events. Standard handshake:
@@ -38,6 +38,17 @@ the **camera mode** property `0xD604` (u16):
 - Recording status: read `0xD604` (17 = recording).
 
 Photo capture is the standard `InitiateCapture` (0x100E) in photo mode.
+
+## Media timestamps
+
+GA300Lab matches media to a GPS track by time:
+
+- photos: EXIF `DateTimeOriginal`;
+- videos: `creation_time` and `duration` of the MP4 `mvhd` box.
+
+Both are taken as the camera's local clock. To be confirmed on real GA300
+files: that `mvhd` holds the recording start in local time (some cameras write
+UTC or the end time). `ga300 geotag --dry-run` prints the computed times.
 
 ## Live view
 

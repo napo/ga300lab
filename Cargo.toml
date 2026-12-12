@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/icatch-ptpip", "crates/ga300-cli"]
+members = ["crates/icatch-ptpip", "crates/ga300-geo", "crates/ga300-cli"]
 # The Tauri app has its own workspace: it needs GUI system libraries that the
 # library and the CLI do not.
 exclude = ["app/src-tauri"]
@@ -15,3 +15,4 @@ authors = ["Maurizio Napolitano"]
 [workspace.dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 icatch-ptpip = { path = "crates/icatch-ptpip" }
+ga300-geo = { path = "crates/ga300-geo" }

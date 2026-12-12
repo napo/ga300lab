@@ -6,7 +6,7 @@ authors = ["Maurizio Napolitano"]
 repository = "https://github.com/napo/GA300Lab"
 license = "AGPL-3.0-or-later"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.90"
 
 # Own workspace: this crate needs GUI system libraries (see the root Cargo.toml).
 [workspace]
@@ -25,9 +25,18 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 icatch-ptpip = { path = "../../crates/icatch-ptpip" }
+ga300-geo = { path = "../../crates/ga300-geo" }
+tauri-plugin-geolocation = "2"
+tauri-plugin-opener = "2"
 
 [profile.dev]
 debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# Automatic updates (desktop only: the Tauri updater does not support mobile).
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+

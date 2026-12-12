@@ -7,6 +7,10 @@
 
 # GA300Lab
 
+**Website:** https://napo.github.io/ga300lab/
+
+[![CI](https://github.com/napo/ga300lab/actions/workflows/ci.yml/badge.svg)](https://github.com/napo/ga300lab/actions/workflows/ci.yml)
+
 **English** · [Italiano](README.it.md)
 
 Open-source toolkit for the **Wolfang GA300** action camera: remote control from
@@ -29,8 +33,9 @@ reports are welcome.
 | Photo capture | implemented, to be confirmed on the camera |
 | Camera clock sync | implemented |
 | File list, photo download | implemented |
-| Video download (FTP), live view (RTSP) | planned |
-| Phone GPS track → GPX / geotagged media | planned |
+| File download over FTP, with resume | implemented, to be confirmed on the camera |
+| GPX matching: GPS in photos, a .gpx per video | implemented |
+| Live view (RTSP), GPS recording in the app | planned |
 | App for Android, Linux, macOS, Windows (Tauri v2) | first version, see [app/](app/README.md) |
 
 ## Build
@@ -57,6 +62,25 @@ ga300 set 0xd605 "1920x1080 30"   # video resolution / frame rate
 ga300 events 120      # print events while you press buttons
 ```
 
+### Files and GPS
+
+```bash
+ga300 files                         # files on the card
+ga300 fetch videos --out ~/GA300    # download (resumes interrupted downloads)
+ga300 geotag track.gpx ~/GA300 --tz +01:00 --out ~/GA300/geo
+```
+
+`geotag` needs no camera. It reads the capture time of each photo (EXIF) and
+video (MP4 header), converts the camera clock to UTC (`--tz`, default: this
+computer's time zone; `--shift` corrects a clock that is off by some seconds),
+and writes into `--out`:
+
+- each photo, copied, with GPS coordinates in its EXIF;
+- for each video, a `.gpx` with the path followed during the recording.
+
+Originals are never modified. `--dry-run` shows the matches without writing.
+Any GPX with timestamps works, e.g. from a phone tracking app.
+
 The default camera address is `192.168.1.1`; change it with `--host` or the
 `GA300_HOST` variable.
 
@@ -70,10 +94,20 @@ then `GA300_LANG`, then the system locale (`LANG`); the default is English.
 | Path | Contents |
 |---|---|
 | `crates/icatch-ptpip` | Library: PTP/IP client for iCatch-based cameras. May work with other cameras of the same family |
+| `crates/ga300-geo` | Library: GPX tracks, capture times, geotagging, position of any video frame |
 | `crates/ga300-cli` | The `ga300` command |
 | `app/` | Cross-platform app (Tauri v2 + React) |
 | `docs/protocol.md` | What is known about the camera's protocol |
 | `brand/` | Logo and icon (SVG/PNG); `make_logo.py` regenerates them |
+
+## Releases and updates
+
+Download the apps and the `ga300` command from the
+[releases](https://github.com/napo/ga300lab/releases): Windows, macOS, Linux,
+Android, and an experimental unsigned build for iPhone/iPad. The installed
+apps tell you when a new version is out and update themselves. What changed:
+[CHANGELOG.md](CHANGELOG.md). How releases are made:
+[docs/releases.md](docs/releases.md).
 
 ## License
 
