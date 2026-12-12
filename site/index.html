@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GA300Lab — Open tools for the Wolfang GA300</title>
+    <meta
+      name="description"
+      content="Open-source remote control for the Wolfang GA300 action camera: start and stop recording from your phone, change every setting, record a GPS track and geotag your videos. Android, Windows, macOS, Linux."
+    />
+    <link rel="icon" type="image/png" href="assets/icon.png" />
+    <link rel="canonical" href="https://napo.github.io/ga300lab/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="GA300Lab" />
+    <meta property="og:title" content="GA300Lab — Open tools for the Wolfang GA300" />
+    <meta
+      property="og:description"
+      content="Control the Wolfang GA300 from your phone or computer, get an alarm if recording stops, record a GPS track and geotag photos and videos. Open source, no cloud."
+    />
+    <meta property="og:url" content="https://napo.github.io/ga300lab/" />
+    <meta property="og:image" content="https://napo.github.io/ga300lab/assets/social-preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="GA300Lab logo next to the app's remote control screen on a phone" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="GA300Lab — Open tools for the Wolfang GA300" />
+    <meta
+      name="twitter:description"
+      content="Control the Wolfang GA300 from your phone or computer, record a GPS track and geotag your media. Open source, no cloud."
+    />
+    <meta name="twitter:image" content="https://napo.github.io/ga300lab/assets/social-preview.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <nav class="lang-switch" aria-label="Language">
+      <button type="button" data-lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="it" aria-pressed="false">IT</button>
+    </nav>
+
+    <header class="hero">
+      <img class="hero-logo" src="assets/logo-dark-bg.png" alt="GA300Lab — Open tools for the Wolfang GA300" />
+      <p class="version-badge" id="version-badge" hidden></p>
+      <p class="tagline" data-i18n="tagline">
+        Use your phone or computer as the remote of your Wolfang GA300: start and stop recording, see if it is still
+        recording, change every setting, and georeference photos and videos with a GPS track. Local only, no cloud.
+      </p>
+      <div class="cta">
+        <a class="button primary" href="#download" id="download-button" data-i18n="download">Download</a>
+        <a class="button" href="https://github.com/napo/ga300lab" data-i18n="source">Source on GitHub</a>
+      </div>
+    </header>
+
+    <main>
+      <section id="download">
+        <h2 data-i18n="download">Download</h2>
+        <p class="muted" id="release-info" data-i18n="releaseInfo">Latest release from GitHub.</p>
+        <div class="downloads" id="downloads">
+          <div class="download" data-platform="android">
+            <a class="download-link" href="https://github.com/napo/ga300lab/releases/latest"
+              ><strong>Android</strong><span data-i18n="androidFiles">APK</span></a
+            >
+          </div>
+          <div class="download" data-platform="windows">
+            <a class="download-link" href="https://github.com/napo/ga300lab/releases/latest"
+              ><strong>Windows</strong><span data-i18n="windowsFiles">Installer (.exe / .msi)</span></a
+            >
+          </div>
+          <div class="download" data-platform="macos">
+            <a class="download-link" href="https://github.com/napo/ga300lab/releases/latest"
+              ><strong>macOS</strong><span data-i18n="macFiles">Apple Silicon and Intel (.dmg)</span></a
+            >
+          </div>
+          <div class="download" data-platform="linux">
+            <a class="download-link" href="https://github.com/napo/ga300lab/releases/latest"
+              ><strong>Linux</strong><span>AppImage, .deb, .rpm</span></a
+            >
+          </div>
+          <div class="download" data-platform="ios">
+            <a class="download-link" href="https://github.com/napo/ga300lab/releases/latest"
+              ><strong>iPhone / iPad</strong><span data-i18n="iosFiles">Unsigned IPA (experimental)</span></a
+            >
+          </div>
+          <div class="download" data-platform="cli">
+            <a class="download-link" href="https://github.com/napo/ga300lab/releases/latest"
+              ><strong data-i18n="cliTitle">ga300 command</strong><span data-i18n="cliFiles">Linux, macOS, Windows</span></a
+            >
+          </div>
+        </div>
+        <p class="muted small" data-i18n="downloadNote">
+          All builds are produced by GitHub Actions from the public source code. Windows builds are not code-signed, so
+          SmartScreen may warn on first launch; on macOS open the app the first time with right click → Open. On Android,
+          allow installation from your browser or file manager. The installed apps tell you when a new version is out.
+        </p>
+      </section>
+
+      <section>
+        <h2 data-i18n="featuresTitle">What it does</h2>
+        <div class="features">
+          <article>
+            <h3 data-i18n="f1Title">Your phone as the remote</h3>
+            <p data-i18n="f1Text">
+              Connect to the camera's Wi-Fi and start or stop recording with one big button. Stopping needs a second tap,
+              so a stray touch cannot end the recording of a match.
+            </p>
+          </article>
+          <article>
+            <h3 data-i18n="f2Title">Know it is still recording</h3>
+            <p data-i18n="f2Text">
+              The camera gives little feedback from a distance. The app shows the recording timer, battery and free space
+              on the card, and raises an alarm with vibration and sound if recording stops or the connection drops.
+            </p>
+          </article>
+          <article>
+            <h3 data-i18n="f3Title">Every setting</h3>
+            <p data-i18n="f3Text">
+              Resolution and frame rate up to 4K60, stabilisation, white balance, ISO, exposure, loop recording, slow and
+              fast motion, timelapse, self-timer: all with readable names in English and Italian.
+            </p>
+          </article>
+          <article>
+            <h3 data-i18n="f4Title">GPS track and geotagging</h3>
+            <p data-i18n="f4Text">
+              The GA300 has no GPS: the app records a track with your phone and saves it as GPX. The ga300 command matches
+              it to your files: GPS coordinates in every photo, and the path followed during each video.
+            </p>
+          </article>
+          <article>
+            <h3 data-i18n="f5Title">Your files, your way</h3>
+            <p data-i18n="f5Text">
+              Download photos and videos over Wi-Fi with the ga300 command, resuming where an interrupted download stopped.
+              No account, no cloud service: GA300Lab talks only to the camera.
+            </p>
+          </article>
+          <article>
+            <h3 data-i18n="f6Title">Open source</h3>
+            <p data-i18n="f6Text">
+              Built with Rust, Tauri, React and TypeScript, licensed under the GNU AGPL-3.0. The camera protocol is
+              documented in the repository for anyone with a GA300 or another iCatch-based camera.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="screenshotsTitle">Screenshots</h2>
+        <div class="screenshots">
+          <figure>
+            <img data-shot="remote" src="assets/screenshots/en/remote.jpg" alt="" loading="lazy" />
+            <figcaption data-i18n="shotRemote">Ready to record</figcaption>
+          </figure>
+          <figure>
+            <img data-shot="recording" src="assets/screenshots/en/recording.jpg" alt="" loading="lazy" />
+            <figcaption data-i18n="shotRecording">Recording, with timer</figcaption>
+          </figure>
+          <figure>
+            <img data-shot="gps" src="assets/screenshots/en/gps.jpg" alt="" loading="lazy" />
+            <figcaption data-i18n="shotGps">GPS track</figcaption>
+          </figure>
+          <figure>
+            <img data-shot="settings" src="assets/screenshots/en/settings.jpg" alt="" loading="lazy" />
+            <figcaption data-i18n="shotSettings">Camera settings</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section>
+        <h2 data-i18n="roadmapTitle">Roadmap</h2>
+        <ol class="roadmap">
+          <li class="done" data-i18n-html="r1">
+            <strong>Remote control</strong> — recording, photo, settings, status and alarm over Wi-Fi
+          </li>
+          <li class="done" data-i18n-html="r2">
+            <strong>Files and GPS</strong> — download over FTP, GPS track from the phone, geotagged photos and videos
+          </li>
+          <li data-i18n-html="r3"><strong>In the app</strong> — live view, media browser and downloads from the phone</li>
+          <li data-i18n-html="r4">
+            <strong>Computer vision</strong> — object detection on video frames, each object with its position on the map
+          </li>
+          <li data-i18n-html="r5"><strong>More</strong> — GPS in the background, USB connection</li>
+        </ol>
+      </section>
+    </main>
+
+    <footer>
+      <p data-i18n="disclaimer">
+        GA300Lab is an independent open-source project and is not affiliated with, sponsored by, or endorsed by Wolfang
+        or iCatch Technology. All trademarks belong to their respective owners.
+      </p>
+      <p>
+        <span data-i18n="copyright">© 2026 Maurizio Napolitano. Free software under the GNU AGPL-3.0:</span>
+        <a href="https://github.com/napo/ga300lab" data-i18n="sourceCode">source code</a>
+      </p>
+      <p>
+        <a href="https://github.com/napo/ga300lab">GitHub</a> ·
+        <a href="https://github.com/napo/ga300lab/blob/main/LICENSE">AGPL-3.0</a> ·
+        <a href="https://github.com/napo/ga300lab/blob/main/CHANGELOG.md" data-i18n="changelog">What's new</a> ·
+        <a href="https://github.com/napo/ga300lab/releases" data-i18n="allReleases">All releases</a
+        ><span id="footer-version"></span>
+      </p>
+    </footer>
+
+    <script src="i18n.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

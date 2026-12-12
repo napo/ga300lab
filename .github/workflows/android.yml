@@ -1,0 +1,67 @@
+name: Android
+
+# Builds a debug APK of the app (installable for testing, signed with a
+# throwaway debug key). Download it from the run's "Artifacts".
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: ["app/**", "crates/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    name: Debug APK (arm64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+          key: android
+      - run: npm ci
+      - name: Use the runner's Android NDK
+        run: echo "NDK_HOME=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+      - name: Generate the Android project
+        run: npx tauri android init --ci
+      # init writes Tauri's default icons into src-tauri/gen: put the logo in their place.
+      - name: Icons from the logo
+        run: |
+          npx tauri icon src-tauri/app-icon.png
+          cmp src-tauri/gen/android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png src-tauri/icons/android/mipmap-xxxhdpi/ic_launcher.png
+      - name: Build
+        run: npx tauri android build --debug --apk --target aarch64
+      - name: Check the APK (package, permissions, native code)
+        run: |
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' | head -1)
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt | sort | tail -1)
+          "$aapt" dump badging "$apk" | grep -E "^package:|^native-code:|^application-icon-640|uses-permission:"
+          "$aapt" dump permissions "$apk" | grep -q ACCESS_FINE_LOCATION
+          unzip -l "$apk" | grep -q "lib/arm64-v8a/.*\.so"
+          ls -la "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ga300lab-debug-apk
+          path: app/src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 30

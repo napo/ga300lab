@@ -4,6 +4,8 @@
 //! The camera library is blocking, so every command runs on a blocking thread
 //! and holds the session lock only for the duration of one exchange.
 
+mod tracks;
+
 use icatch_ptpip::Camera;
 use icatch_ptpip::client::mode;
 use icatch_ptpip::ptp::{self, PropForm, PropValue, PtpError};
@@ -11,6 +13,7 @@ use icatch_ptpip::ptpip;
 use serde::Serialize;
 use serde_json::Value;
 use std::net::{Shutdown, TcpStream};
+use std::path::PathBuf;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -351,10 +354,109 @@ async fn set_setting(app: AppHandle, code: u16, value: Value) -> Result<Value, S
     .await
 }
 
+// ---- GPS track recording -------------------------------------------------
+
+struct TrackState {
+    recorder: Mutex<Option<tracks::Recorder>>,
+    /// Live recordings (app data, not user-visible).
+    live_dir: PathBuf,
+    /// Finished GPX files: `<Downloads>/GA300Lab/tracks`.
+    tracks_dir: PathBuf,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct TrackStatus {
+    recording: bool,
+    points: usize,
+    folder: String,
+}
+
+fn track_status_of(st: &TrackState) -> Result<TrackStatus, String> {
+    let r = st.recorder.lock().map_err(|e| e.to_string())?;
+    Ok(TrackStatus {
+        recording: r.is_some(),
+        points: r.as_ref().map_or(0, |r| r.points),
+        folder: st.tracks_dir.display().to_string(),
+    })
+}
+
+#[tauri::command]
+fn track_status(st: tauri::State<'_, TrackState>) -> Result<TrackStatus, String> {
+    track_status_of(&st)
+}
+
+#[tauri::command]
+fn track_start(st: tauri::State<'_, TrackState>) -> Result<TrackStatus, String> {
+    {
+        let mut r = st.recorder.lock().map_err(|e| e.to_string())?;
+        if r.is_none() {
+            *r = Some(tracks::Recorder::start(&st.live_dir).map_err(|e| e.to_string())?);
+        }
+    }
+    track_status_of(&st)
+}
+
+/// Appends points; returns the total number of points kept so far.
+#[tauri::command]
+fn track_add(
+    st: tauri::State<'_, TrackState>,
+    points: Vec<tracks::PointIn>,
+) -> Result<usize, String> {
+    let mut r = st.recorder.lock().map_err(|e| e.to_string())?;
+    let rec = r.as_mut().ok_or("not recording")?;
+    rec.add(&points).map_err(|e| e.to_string())?;
+    Ok(rec.points)
+}
+
+/// Stops and writes the GPX; `None` if no point was recorded.
+#[tauri::command]
+fn track_stop(st: tauri::State<'_, TrackState>) -> Result<Option<tracks::TrackFile>, String> {
+    let rec = st.recorder.lock().map_err(|e| e.to_string())?.take();
+    match rec {
+        Some(r) => r.finish(&st.tracks_dir).map_err(|e| e.to_string()),
+        None => Ok(None),
+    }
+}
+
+#[tauri::command]
+fn track_list(st: tauri::State<'_, TrackState>) -> Vec<tracks::TrackFile> {
+    tracks::list(&st.tracks_dir)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    // Opens links (release page, APK download) in the system browser.
+    let builder = tauri::Builder::default().plugin(tauri_plugin_opener::init());
+    // The plugin only works on Android and iOS; desktop uses the webview's
+    // geolocation, if any.
+    #[cfg(mobile)]
+    let builder = builder.plugin(tauri_plugin_geolocation::init());
+    // Automatic updates, always confirmed by the user (desktop only: Android
+    // gets a notice that opens the new APK in the browser).
+    #[cfg(desktop)]
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init());
+    builder
         .manage(AppState::default())
+        .setup(|app| {
+            let paths = app.path();
+            let live_dir = paths.app_data_dir()?.join("live-tracks");
+            let tracks_dir = paths
+                .download_dir()
+                .or_else(|_| paths.home_dir())
+                .or_else(|_| paths.app_data_dir())?
+                .join("GA300Lab")
+                .join("tracks");
+            tracks::recover(&live_dir, &tracks_dir);
+            app.manage(TrackState {
+                recorder: Mutex::new(None),
+                live_dir,
+                tracks_dir,
+            });
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             connect,
             disconnect,
@@ -364,7 +466,12 @@ pub fn run() {
             set_mode,
             capture,
             settings,
-            set_setting
+            set_setting,
+            track_status,
+            track_start,
+            track_add,
+            track_stop,
+            track_list
         ])
         .run(tauri::generate_context!())
         .expect("error while running GA300Lab");

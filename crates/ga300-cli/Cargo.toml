@@ -13,4 +13,5 @@ path = "src/main.rs"
 
 [dependencies]
 icatch-ptpip.workspace = true
+ga300-geo.workspace = true
 chrono.workspace = true
